@@ -1,0 +1,28 @@
+enrichment:
+  sources:
+    - name: "COMET Project"
+      contributorType: "Producer"
+      nameType: "Organizational"
+  processResources:
+    - relatedIdentifierType: "DOI"
+      relationType: "IsDescribedBy"
+      resourceTypeGeneral: "Workflow"
+
+input:
+  format: "jsonl"
+  target_doi_field: "doi"
+
+doi_derivation:
+  type: "direct"
+
+output:
+  field: "relatedIdentifiers"
+  action: "insert_child"
+
+mapping:
+  - source_field: "urls"
+    type: "array"
+    target:
+      relatedIdentifier: "{url}"
+      relatedIdentifierType: "URL"
+      relationType: "References"

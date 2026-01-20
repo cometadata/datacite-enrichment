@@ -1,0 +1,45 @@
+enrichment:
+  sources:
+    - name: "COMET"
+      nameType: "Organizational"
+      contributorType: "Producer"
+  processResources:
+    - relatedIdentifier: ""
+      relatedIdentifierType: "DOI"
+      relationType: "IsDescribedBy"
+      resourceTypeGeneral: "Other"
+
+input:
+  format: "json_array"
+
+doi_derivation:
+  type: "transform"
+  source_field: "arxiv_id"
+  pattern: "arXiv:(.*)"
+  template: "10.48550/arxiv.{}"
+
+output:
+  field: "creators"
+  action: "update_child"
+
+creator_matching:
+  strategy: "name_only"
+  normalization:
+    - lowercase
+    - strip_accents
+    - remove_punctuation
+    - sort_tokens
+  name_matching:
+    strategy: "fuzzy"
+    fuzzy_threshold: 0.60
+    initial_matching: true
+    allow_partial_given: true
+    require_family_match: true
+    min_family_similarity: 0.75
+    log_match_details: true
+
+mapping:
+  - source_field: "prediction"
+    type: "nested_array"
+    match_by: "name"
+    target_subfield: "affiliation"

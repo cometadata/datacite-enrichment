@@ -1,0 +1,31 @@
+[project]
+name = "datacite-enrichment-converter"
+version = "0.1.0"
+description = "Convert enrichment files to DataCite enrichment record format"
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.0",
+    "pyyaml>=6.0",
+    "ijson>=3.2",
+    "jsonschema>=4.0",
+    "rapidfuzz>=3.0",
+    "pyarrow>=22.0.0",
+    "tqdm>=4.67.1",
+    "requests>=2.28",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+]
+
+[project.scripts]
+datacite-enrich = "datacite_enrichment.cli:cli"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/datacite_enrichment"]

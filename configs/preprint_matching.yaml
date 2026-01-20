@@ -1,0 +1,38 @@
+enrichment:
+  sources:
+    - name: "COMET"
+      nameType: "Organizational"
+      contributorType: "Producer"
+  processResources:
+    - relatedIdentifier: ""
+      relatedIdentifierType: "DOI"
+      relationType: "IsDescribedBy"
+      resourceTypeGeneral: "Other"
+
+input:
+  format: "json_array"
+  target_doi_field: "input_doi"
+
+doi_derivation:
+  type: "direct"
+
+output:
+  field: "relatedIdentifiers"
+  action: "insert_child"
+
+mapping:
+  - source_field: "matched_doi"
+    target:
+      relatedIdentifier: "{value}"
+      relatedIdentifierType: "DOI"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
+
+duplicate_detection:
+  enabled: true
+  match_fields:
+    - "relatedIdentifier"
+    - "relationType"
