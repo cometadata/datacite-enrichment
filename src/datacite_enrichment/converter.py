@@ -8,6 +8,7 @@ from typing import Any, Dict, Iterator, List, Optional, Type, Union
 from .config import TransformerConfig, load_config
 from .core.enrichment import EnrichmentRecord
 from .core.records.indexing import RecordsIndex
+from .core.validation import is_valid_enrichment
 from .converters import (
     BaseTransformer,
     TransformStats,
@@ -145,13 +146,28 @@ class Converter:
         logger.info(f"Output: {output_path}")
 
         count = 0
+        validation_errors = 0
         with open(output_path, "w", encoding="utf-8") as f:
             for enrichment in transformer.process_stream(
                 input_stream,
                 capture_skipped_input=capture_skipped_input
             ):
-                f.write(enrichment.to_json() + "\n")
+                enrichment_dict = enrichment.to_dict()
+                valid, error = is_valid_enrichment(enrichment_dict)
+                if not valid:
+                    validation_errors += 1
+                    logger.warning(f"Invalid enrichment for DOI {enrichment.doi}: {error}")
+                    transformer.stats.record_skip(
+                        reason="validation_failed",
+                        doi=enrichment.doi,
+                        details=error,
+                    )
+                    continue
+                f.write(json.dumps(enrichment_dict, ensure_ascii=False) + "\n")
                 count += 1
+
+        if validation_errors > 0:
+            logger.warning(f"Skipped {validation_errors} invalid enrichments")
 
         stats = transformer.get_stats()
         logger.info(f"Conversion complete: {stats.summary()}")
