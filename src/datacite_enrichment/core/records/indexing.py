@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Union
 
 from ..identifiers.doi import normalize_doi
+from ..validation import is_valid_enrichment
 from .streaming import stream_jsonl
 
 logger = logging.getLogger(__name__)
@@ -345,10 +346,19 @@ class EnrichmentIndex:
         logger.info(f"Loading enrichments from {file_path}")
 
         count = 0
+        validation_errors = 0
         file_dois: Set[str] = set()
 
         for enrichment_data in stream_jsonl(file_path):
             try:
+                # Validate against schema
+                valid, error = is_valid_enrichment(enrichment_data)
+                if not valid:
+                    validation_errors += 1
+                    doi = enrichment_data.get("doi", "unknown")
+                    logger.warning(f"Invalid enrichment for DOI {doi}: {error}")
+                    continue
+
                 doi = normalize_doi(enrichment_data.get("doi", ""))
                 if not doi:
                     logger.warning("Enrichment missing DOI, skipping")
@@ -372,6 +382,9 @@ class EnrichmentIndex:
         self._file_dois.append(file_dois)
         self._file_paths.append(file_path)
         self._file_count += 1
+
+        if validation_errors > 0:
+            logger.warning(f"Skipped {validation_errors} invalid enrichments from {file_path.name}")
 
         logger.info(f"Loaded {count:,} enrichments for {len(file_dois):,} DOIs from {file_path.name}")
         return count
