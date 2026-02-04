@@ -1,12 +1,11 @@
 """Factory for creating enrichment records."""
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, List, Literal, Optional
 
 from .record import (
     EnrichmentRecord,
     ProcessResource,
     Source,
-    _iso_timestamp,
 )
 
 
@@ -15,29 +14,25 @@ class EnrichmentBuilder:
 
     def __init__(
         self,
-        sources: List[Source],
-        process_resources: List[ProcessResource],
-        produced: Optional[str] = None
+        contributors: List[Source],
+        resources: List[ProcessResource],
     ):
         """Initialize the builder.
 
         Args:
-            sources: List of source contributors for all created enrichments.
-            process_resources: List of process resources for all created enrichments.
-            produced: Optional production timestamp (defaults to now).
+            contributors: List of source contributors for all created enrichments.
+            resources: List of process resources for all created enrichments.
         """
-        self.sources = sources
-        self.process_resources = process_resources
-        self.produced = produced or _iso_timestamp()
-        self._timestamp = _iso_timestamp()
+        self.contributors = contributors
+        self.resources = resources
 
     def create(
         self,
         doi: str,
-        action: Literal["update", "update_child", "insert_child", "delete_child"],
+        action: Literal["update", "updateChild", "insert", "deleteChild"],
         field: str,
-        original_value: Optional[Dict[str, Any]] = None,
-        enriched_value: Optional[Dict[str, Any]] = None,
+        original_value: Optional[Any] = None,
+        enriched_value: Optional[Any] = None,
     ) -> EnrichmentRecord:
         """Create an enrichment record.
 
@@ -53,24 +48,21 @@ class EnrichmentBuilder:
         """
         return EnrichmentRecord(
             doi=doi,
-            sources=self.sources,
-            process_resources=self.process_resources,
+            contributors=self.contributors,
+            resources=self.resources,
             action=action,
             field=field,
             original_value=original_value,
             enriched_value=enriched_value,
-            created=self._timestamp,
-            updated=self._timestamp,
-            produced=self.produced,
         )
 
-    def create_insert_child(
+    def create_insert(
         self,
         doi: str,
         field: str,
-        enriched_value: Dict[str, Any],
+        enriched_value: Any,
     ) -> EnrichmentRecord:
-        """Create an insert_child enrichment.
+        """Create an insert enrichment.
 
         Used for adding new items to array fields like relatedIdentifiers.
 
@@ -80,11 +72,11 @@ class EnrichmentBuilder:
             enriched_value: New item to insert.
 
         Returns:
-            New EnrichmentRecord with insert_child action.
+            New EnrichmentRecord with insert action.
         """
         return self.create(
             doi=doi,
-            action="insert_child",
+            action="insert",
             field=field,
             enriched_value=enriched_value,
         )
@@ -93,10 +85,10 @@ class EnrichmentBuilder:
         self,
         doi: str,
         field: str,
-        original_value: Dict[str, Any],
-        enriched_value: Dict[str, Any],
+        original_value: Any,
+        enriched_value: Any,
     ) -> EnrichmentRecord:
-        """Create an update_child enrichment.
+        """Create an updateChild enrichment.
 
         Used for updating items within array fields like creators.
 
@@ -107,11 +99,11 @@ class EnrichmentBuilder:
             enriched_value: Updated item.
 
         Returns:
-            New EnrichmentRecord with update_child action.
+            New EnrichmentRecord with updateChild action.
         """
         return self.create(
             doi=doi,
-            action="update_child",
+            action="updateChild",
             field=field,
             original_value=original_value,
             enriched_value=enriched_value,
@@ -121,8 +113,8 @@ class EnrichmentBuilder:
         self,
         doi: str,
         field: str,
-        original_value: Dict[str, Any],
-        enriched_value: Dict[str, Any],
+        original_value: Any,
+        enriched_value: Any,
     ) -> EnrichmentRecord:
         """Create an update enrichment.
 
@@ -149,9 +141,9 @@ class EnrichmentBuilder:
         self,
         doi: str,
         field: str,
-        original_value: Dict[str, Any],
+        original_value: Any,
     ) -> EnrichmentRecord:
-        """Create a delete_child enrichment.
+        """Create a deleteChild enrichment.
 
         Used for removing items from array fields.
 
@@ -161,11 +153,11 @@ class EnrichmentBuilder:
             original_value: Item to delete.
 
         Returns:
-            New EnrichmentRecord with delete_child action.
+            New EnrichmentRecord with deleteChild action.
         """
         return self.create(
             doi=doi,
-            action="delete_child",
+            action="deleteChild",
             field=field,
             original_value=original_value,
         )
