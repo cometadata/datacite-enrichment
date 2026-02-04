@@ -17,7 +17,7 @@ doi_derivation:
 
 output:
   field: "relatedIdentifiers"
-  action: "insert_child"
+  action: "insert"
 
 mapping:
   - source_field: "urls"

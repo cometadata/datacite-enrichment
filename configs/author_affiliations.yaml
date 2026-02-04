@@ -20,7 +20,7 @@ doi_derivation:
 
 output:
   field: "creators"
-  action: "update_child"
+  action: "updateChild"
 
 creator_matching:
   strategy: "name_only"
