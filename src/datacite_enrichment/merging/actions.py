@@ -399,11 +399,11 @@ class MergeActionHandler:
         original_value = enrichment.original_value or {}
         enriched_value = enrichment.enriched_value or {}
 
-        if action == "insert_child":
+        if action == "insert":
             return MergeActionHandler.apply_insert_child(
                 record, field, enriched_value
             )
-        elif action == "update_child":
+        elif action == "updateChild":
             return MergeActionHandler.apply_update_child(
                 record, field, original_value, enriched_value
             )
@@ -411,7 +411,7 @@ class MergeActionHandler:
             return MergeActionHandler.apply_update(
                 record, field, enriched_value
             )
-        elif action == "delete_child":
+        elif action == "deleteChild":
             return MergeActionHandler.apply_delete_child(
                 record, field, original_value
             )
