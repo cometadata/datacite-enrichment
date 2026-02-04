@@ -210,12 +210,12 @@ class BaseTransformer(ABC):
         self.logger = logger or logging.getLogger(self.__class__.__name__)
 
         # Convert config objects to enrichment objects
-        sources = self._build_sources(config)
-        process_resources = self._build_process_resources(config)
+        contributors = self._build_sources(config)
+        resources = self._build_process_resources(config)
 
         self.builder = EnrichmentBuilder(
-            sources=sources,
-            process_resources=process_resources,
+            contributors=contributors,
+            resources=resources,
         )
         self.stats = TransformStats()
 
