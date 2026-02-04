@@ -266,15 +266,12 @@ class ParsedEnrichment:
     Contains all metadata needed for both applying the enrichment
     and preserving provenance in the output.
     """
-    sources: List[Dict[str, Any]]
-    process_resources: List[Dict[str, Any]]
-    action: str  # "insert_child", "update_child", "update", "delete_child"
+    contributors: List[Dict[str, Any]]
+    resources: List[Dict[str, Any]]
+    action: str  # "insert", "updateChild", "update", "deleteChild"
     field: str
-    original_value: Optional[Dict[str, Any]]
-    enriched_value: Optional[Dict[str, Any]]
-    created: str
-    updated: str
-    produced: str
+    original_value: Optional[Any]
+    enriched_value: Optional[Any]
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "ParsedEnrichment":
@@ -287,15 +284,12 @@ class ParsedEnrichment:
             ParsedEnrichment instance.
         """
         return cls(
-            sources=data.get("sources", []),
-            process_resources=data.get("processResources", []),
+            contributors=data.get("contributors", []),
+            resources=data.get("resources", []),
             action=data.get("action", ""),
             field=data.get("field", ""),
             original_value=data.get("originalValue"),
             enriched_value=data.get("enrichedValue"),
-            created=data.get("created", ""),
-            updated=data.get("updated", ""),
-            produced=data.get("produced", ""),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -305,13 +299,10 @@ class ParsedEnrichment:
             Dictionary representation with full metadata.
         """
         result = {
-            "sources": self.sources,
-            "processResources": self.process_resources,
+            "contributors": self.contributors,
+            "resources": self.resources,
             "action": self.action,
             "field": self.field,
-            "created": self.created,
-            "updated": self.updated,
-            "produced": self.produced,
         }
         if self.original_value is not None:
             result["originalValue"] = self.original_value
