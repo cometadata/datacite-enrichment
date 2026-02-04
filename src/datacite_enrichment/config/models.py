@@ -152,7 +152,7 @@ class InputConfig:
 class OutputConfig:
     """Configuration for enrichment output."""
     field: str
-    action: Literal["update", "update_child", "insert_child", "delete_child"]
+    action: Literal["update", "updateChild", "insert", "deleteChild"]
 
 
 @dataclass

@@ -6,9 +6,6 @@ import yaml
 from datacite_enrichment.config import load_config, TransformerConfig
 from datacite_enrichment.config.models import (
     SourceConfig,
-    ProcessResourceConfig,
-    EnrichmentConfig,
-    InputConfig,
     OutputConfig,
 )
 
@@ -31,7 +28,7 @@ def test_load_config_from_yaml():
             }],
         },
         "doi_derivation": {"type": "direct"},
-        "output": {"field": "relatedIdentifiers", "action": "insert_child"},
+        "output": {"field": "relatedIdentifiers", "action": "insert"},  # new action name
     }
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
@@ -43,8 +40,17 @@ def test_load_config_from_yaml():
         assert isinstance(config, TransformerConfig)
         assert len(config.enrichment.sources) == 1
         assert config.output.field == "relatedIdentifiers"
+        assert config.output.action == "insert"
     finally:
         path.unlink()
+
+
+def test_output_config_valid_actions():
+    """OutputConfig accepts all valid action names."""
+    valid_actions = ["update", "updateChild", "insert", "deleteChild"]
+    for action in valid_actions:
+        config = OutputConfig(field="test", action=action)
+        assert config.action == action
 
 
 def test_load_config_missing_file():
