@@ -11,6 +11,10 @@ def _iso_timestamp() -> str:
 
     Returns:
         ISO 8601 formatted timestamp string.
+
+    Note:
+        This function is deprecated and will be removed in a future version.
+        It is kept for backward compatibility with EnrichmentBuilder.
     """
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -32,7 +36,7 @@ class NameIdentifier:
             "nameIdentifierScheme": self.name_identifier_scheme,
         }
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
+            result["schemeUri"] = self.scheme_uri
         return result
 
 
@@ -55,7 +59,7 @@ class Affiliation:
         if self.affiliation_identifier_scheme:
             result["affiliationIdentifierScheme"] = self.affiliation_identifier_scheme
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
+            result["schemeUri"] = self.scheme_uri
         return result
 
 
@@ -120,7 +124,7 @@ class ProcessResource:
         if self.related_metadata_scheme:
             result["relatedMetadataScheme"] = self.related_metadata_scheme
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
+            result["schemeUri"] = self.scheme_uri
         if self.scheme_type:
             result["schemeType"] = self.scheme_type
         return result
@@ -131,28 +135,16 @@ class EnrichmentRecord:
     """Represents a single DataCite enrichment record.
 
     An enrichment record describes a proposed change to a DataCite DOI
-    metadata record, including the sources, process resources, and specific
+    metadata record, including the contributors, resources, and specific
     field changes.
     """
     doi: str
-    sources: List[Source]
-    process_resources: List[ProcessResource]
-    action: Literal["update", "update_child", "insert_child", "delete_child"]
+    contributors: List[Source]
+    resources: List[ProcessResource]
+    action: Literal["update", "updateChild", "insert", "deleteChild"]
     field: str
     original_value: Optional[Dict[str, Any]] = None
     enriched_value: Optional[Dict[str, Any]] = None
-    created: str = ""
-    updated: str = ""
-    produced: str = ""
-
-    def __post_init__(self):
-        """Set default timestamps if not provided."""
-        if not self.created:
-            self.created = _iso_timestamp()
-        if not self.updated:
-            self.updated = self.created
-        if not self.produced:
-            self.produced = self.created
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization.
@@ -160,18 +152,23 @@ class EnrichmentRecord:
         Returns:
             Dictionary representation matching the enrichment schema.
         """
-        return {
+        result = {
             "doi": self.doi,
-            "sources": [s.to_dict() for s in self.sources],
-            "processResources": [pr.to_dict() for pr in self.process_resources],
+            "contributors": [c.to_dict() for c in self.contributors],
+            "resources": [r.to_dict() for r in self.resources],
             "action": self.action,
             "field": self.field,
-            "originalValue": self.original_value or {},
-            "enrichedValue": self.enriched_value or {},
-            "created": self.created,
-            "updated": self.updated,
-            "produced": self.produced,
         }
+
+        # Include originalValue for update, updateChild, and deleteChild actions
+        if self.action in ("update", "updateChild", "deleteChild") and self.original_value is not None:
+            result["originalValue"] = self.original_value
+
+        # Include enrichedValue for insert, update, and updateChild actions (not deleteChild)
+        if self.action != "deleteChild" and self.enriched_value is not None:
+            result["enrichedValue"] = self.enriched_value
+
+        return result
 
     def to_json(self) -> str:
         """Convert to JSON string.
