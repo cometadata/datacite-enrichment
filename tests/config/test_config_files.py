@@ -1,6 +1,5 @@
 """Tests for YAML config files."""
 
-import json
 import pytest
 from pathlib import Path
 

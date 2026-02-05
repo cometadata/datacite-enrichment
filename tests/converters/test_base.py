@@ -8,7 +8,6 @@ def test_conversion_error_inherits():
 
 
 def test_base_converter_protocol():
-    from typing import runtime_checkable, Protocol
     assert hasattr(BaseConverter, "convert")
 
 
