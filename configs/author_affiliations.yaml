@@ -4,12 +4,12 @@ enrichment:
       nameType: "Organizational"
       contributorType: "Producer"
   resources:
-    - relatedIdentifier: "10.82461/m8a8-m211"
+    - relatedIdentifier: "http://doi.org/10.82461/160e-8q92"
       relatedIdentifierType: "DOI"
       relationType: "IsDocumentedBy"
       resourceTypeGeneral: "Project"
-    - relatedIdentifier: "10.82461/PLACEHOLDER-author-affiliations"
-      relatedIdentifierType: "DOI"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/arxiv-author-affiliations-matched-ror-ids"
+      relatedIdentifierType: "URL"
       relationType: "IsDerivedFrom"
       resourceTypeGeneral: "Dataset"
 

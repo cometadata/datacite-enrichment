@@ -11,6 +11,7 @@ from .base import (
 from .author_affiliations import AuthorAffiliationsTransformer
 from .fulltext_urls import FulltextUrlsTransformer
 from .preprint_matching import PreprintMatchingTransformer
+from .resource_type import ResourceTypeTransformer
 
 __all__ = [
     "BaseConverter",
@@ -22,4 +23,5 @@ __all__ = [
     "TransformStats",
     "AuthorAffiliationsTransformer",
     "PreprintMatchingTransformer",
+    "ResourceTypeTransformer",
 ]
