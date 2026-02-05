@@ -261,7 +261,6 @@ class BaseTransformer(ABC):
                 resource_type_general=pr.resource_type_general,
                 related_metadata_scheme=pr.related_metadata_scheme,
                 scheme_uri=pr.scheme_uri,
-                scheme_type=pr.scheme_type,
             )
             for pr in config.enrichment.process_resources
         ]
