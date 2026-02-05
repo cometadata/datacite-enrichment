@@ -2,12 +2,22 @@ import json
 import tempfile
 from pathlib import Path
 
-from datacite_enrichment.config.models import DOIDerivation
+from datacite_enrichment.config.models import (
+    DOIDerivation,
+    EnrichmentConfig,
+    InputConfig,
+    MappingConfig,
+    OutputConfig,
+    ResourceConfig,
+    SourceConfig,
+    TransformerConfig,
+)
 from datacite_enrichment.core.records.streaming import (
-    stream_jsonl,
-    stream_json_array,
-    count_jsonl,
     _extract_doi_from_record,
+    count_jsonl,
+    extract_dois_from_input,
+    stream_json_array,
+    stream_jsonl,
 )
 
 
@@ -126,3 +136,135 @@ def test_extract_doi_transform_nested_field():
     )
     result = _extract_doi_from_record(record, doi_config)
     assert result == "10.48550/arxiv.2301.00001"
+
+
+# Tests for extract_dois_from_input
+
+
+def _make_minimal_config(
+    input_format: str = "jsonl",
+    doi_type: str = "direct",
+    source_field: str = "doi",
+    pattern: str = None,
+    template: str = None,
+) -> TransformerConfig:
+    """Create minimal config for testing DOI extraction."""
+    return TransformerConfig(
+        enrichment=EnrichmentConfig(
+            sources=[SourceConfig(name="Test", contributor_type="Producer")],
+            resources=[
+                ResourceConfig(
+                    related_identifier="10.1234/test",
+                    related_identifier_type="DOI",
+                    relation_type="IsDocumentedBy",
+                    resource_type_general="Project",
+                ),
+                ResourceConfig(
+                    related_identifier="10.1234/dataset",
+                    related_identifier_type="DOI",
+                    relation_type="IsDerivedFrom",
+                    resource_type_general="Dataset",
+                ),
+            ],
+        ),
+        input=InputConfig(format=input_format),
+        doi_derivation=DOIDerivation(
+            type=doi_type,
+            source_field=source_field,
+            pattern=pattern,
+            template=template,
+        ),
+        output=OutputConfig(field="relatedIdentifiers", action="insert"),
+        mapping=[MappingConfig(source_field="value")],
+    )
+
+
+def test_extract_dois_from_jsonl():
+    """Extract DOIs from JSONL file with direct field."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
+        f.write('{"doi": "10.1234/first"}\n')
+        f.write('{"doi": "10.5678/second"}\n')
+        f.write('{"doi": "10.1234/first"}\n')  # duplicate
+        path = Path(f.name)
+
+    try:
+        config = _make_minimal_config(input_format="jsonl", source_field="doi")
+        dois = extract_dois_from_input(path, config)
+        assert len(dois) == 2
+        assert "10.1234/first" in dois
+        assert "10.5678/second" in dois
+    finally:
+        path.unlink()
+
+
+def test_extract_dois_from_json_array():
+    """Extract DOIs from JSON array file."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump([
+            {"doi": "10.1234/first"},
+            {"doi": "10.5678/second"},
+        ], f)
+        path = Path(f.name)
+
+    try:
+        config = _make_minimal_config(input_format="json_array", source_field="doi")
+        dois = extract_dois_from_input(path, config)
+        assert len(dois) == 2
+    finally:
+        path.unlink()
+
+
+def test_extract_dois_with_transform():
+    """Extract DOIs using regex transform."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
+        f.write('{"arxiv_id": "arXiv:2301.00001"}\n')
+        f.write('{"arxiv_id": "arXiv:2301.00002"}\n')
+        path = Path(f.name)
+
+    try:
+        config = _make_minimal_config(
+            input_format="jsonl",
+            doi_type="transform",
+            source_field="arxiv_id",
+            pattern=r"arXiv:(.*)",
+            template="10.48550/arxiv.{0}",
+        )
+        dois = extract_dois_from_input(path, config)
+        assert len(dois) == 2
+        assert "10.48550/arxiv.2301.00001" in dois
+        assert "10.48550/arxiv.2301.00002" in dois
+    finally:
+        path.unlink()
+
+
+def test_extract_dois_normalizes():
+    """DOIs should be normalized (lowercase)."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
+        f.write('{"doi": "10.1234/TEST"}\n')
+        f.write('{"doi": "10.1234/test"}\n')  # same DOI, different case
+        path = Path(f.name)
+
+    try:
+        config = _make_minimal_config(source_field="doi")
+        dois = extract_dois_from_input(path, config)
+        assert len(dois) == 1
+        assert "10.1234/test" in dois
+    finally:
+        path.unlink()
+
+
+def test_extract_dois_skips_invalid():
+    """Records without valid DOIs are skipped."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as f:
+        f.write('{"doi": "10.1234/valid"}\n')
+        f.write('{"other": "no doi"}\n')
+        f.write('{"doi": null}\n')
+        path = Path(f.name)
+
+    try:
+        config = _make_minimal_config(source_field="doi")
+        dois = extract_dois_from_input(path, config)
+        assert len(dois) == 1
+        assert "10.1234/valid" in dois
+    finally:
+        path.unlink()

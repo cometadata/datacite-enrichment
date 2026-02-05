@@ -4,10 +4,10 @@ import gzip
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Set, Union
 
 if TYPE_CHECKING:
-    from datacite_enrichment.config.models import DOIDerivation
+    from datacite_enrichment.config.models import DOIDerivation, TransformerConfig
 
 import ijson
 
@@ -99,6 +99,44 @@ def count_jsonl(file_path: Union[str, Path]) -> int:
     for _ in stream_jsonl(file_path):
         count += 1
     return count
+
+
+def extract_dois_from_input(
+    input_path: Union[str, Path],
+    config: "TransformerConfig",
+) -> Set[str]:
+    """Extract all DOIs from enrichment input file.
+
+    First pass for filtered index building. Uses config to determine
+    input format (jsonl/json_array) and DOI location (direct field or
+    transform pattern).
+
+    Args:
+        input_path: Path to enrichment input file.
+        config: Transformer configuration with input format and DOI derivation.
+
+    Returns:
+        Set of normalized DOIs found in the input.
+    """
+    from ..identifiers.doi import normalize_doi
+
+    dois: Set[str] = set()
+    input_path = Path(input_path)
+
+    # Choose stream based on format
+    if config.input.format == "json_array":
+        stream = stream_json_array(input_path)
+    else:
+        stream = stream_jsonl(input_path)
+
+    for record in stream:
+        doi = _extract_doi_from_record(record, config.doi_derivation)
+        if doi:
+            normalized = normalize_doi(doi)
+            if normalized:
+                dois.add(normalized)
+
+    return dois
 
 
 def _get_nested_value(record: Dict[str, Any], field_path: str) -> Any:
