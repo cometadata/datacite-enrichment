@@ -187,6 +187,47 @@ class RecordsSQLiteIndex:
         self.close()
 
     @classmethod
+    def build(
+        cls,
+        input_path: Union[str, Path],
+        db_path: Union[str, Path],
+        batch_size: int = 10000,
+        force: bool = False,
+    ) -> "RecordsSQLiteIndex":
+        """Build SQLite index from file or directory.
+
+        Auto-detects whether input is a single file or directory.
+
+        Args:
+            input_path: Path to JSONL file or directory of JSONL files.
+            db_path: Path for output SQLite database.
+            batch_size: Records per commit batch.
+            force: If True, overwrite existing database.
+
+        Returns:
+            RecordsSQLiteIndex instance connected to the built database.
+
+        Raises:
+            FileExistsError: If database exists and force=False.
+            FileNotFoundError: If input path doesn't exist.
+        """
+        input_path = Path(input_path)
+        db_path = Path(db_path)
+
+        if not input_path.exists():
+            raise FileNotFoundError(f"Input path not found: {input_path}")
+
+        if db_path.exists() and not force:
+            raise FileExistsError(
+                f"Database already exists: {db_path}. Use force=True to overwrite."
+            )
+
+        if input_path.is_dir():
+            return cls.build_from_directory(input_path, db_path, batch_size)
+        else:
+            return cls.build_from_file(input_path, db_path, batch_size)
+
+    @classmethod
     def build_from_file(
         cls,
         input_path: Union[str, Path],

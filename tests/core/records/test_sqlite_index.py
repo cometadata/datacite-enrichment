@@ -299,3 +299,74 @@ def test_sqlite_index_build_from_directory_skips_corrupted():
         # Should still index the good record
         assert index.doi_count == 1
         assert index.has_doi("10.1234/good")
+
+
+def test_sqlite_index_build_auto_detects_file():
+    """build() auto-detects single file input."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({"doi": "10.1234/test"}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build(jsonl_path, db_path)
+
+        assert index.doi_count == 1
+
+
+def test_sqlite_index_build_auto_detects_directory():
+    """build() auto-detects directory input."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        records_dir = Path(tmpdir) / "records"
+        records_dir.mkdir()
+
+        with open(records_dir / "part.jsonl", "w") as f:
+            f.write(json.dumps({"doi": "10.1234/test"}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build(records_dir, db_path)
+
+        assert index.doi_count == 1
+
+
+def test_sqlite_index_build_raises_file_not_found():
+    """build() raises FileNotFoundError for missing input path."""
+    import pytest
+    with tempfile.TemporaryDirectory() as tmpdir:
+        missing_path = Path(tmpdir) / "nonexistent.jsonl"
+        db_path = Path(tmpdir) / "test.db"
+
+        with pytest.raises(FileNotFoundError, match="Input path not found"):
+            RecordsSQLiteIndex.build(missing_path, db_path)
+
+
+def test_sqlite_index_build_raises_file_exists():
+    """build() raises FileExistsError when database exists and force=False."""
+    import pytest
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({"doi": "10.1234/test"}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        # Create existing database
+        db_path.touch()
+
+        with pytest.raises(FileExistsError, match="Database already exists"):
+            RecordsSQLiteIndex.build(jsonl_path, db_path)
+
+
+def test_sqlite_index_build_force_overwrites():
+    """build() with force=True overwrites existing database."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({"doi": "10.1234/test"}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        # Create existing database
+        db_path.touch()
+
+        # Should succeed with force=True
+        index = RecordsSQLiteIndex.build(jsonl_path, db_path, force=True)
+        assert index.doi_count == 1
