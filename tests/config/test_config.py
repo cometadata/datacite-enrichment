@@ -22,14 +22,14 @@ def test_load_config_from_yaml():
     config_data = {
         "enrichment": {
             "sources": [{"name": "Test", "contributorType": "Producer"}],
-            "processResources": [{
+            "resources": [{
                 "relatedIdentifier": "10.1234/test",
                 "relatedIdentifierType": "DOI",
                 "relationType": "IsDerivedFrom",
             }],
         },
         "doi_derivation": {"type": "direct"},
-        "output": {"field": "relatedIdentifiers", "action": "insert"},  # new action name
+        "output": {"field": "relatedIdentifiers", "action": "insert"},
     }
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
@@ -40,6 +40,7 @@ def test_load_config_from_yaml():
         config = load_config(path)
         assert isinstance(config, TransformerConfig)
         assert len(config.enrichment.sources) == 1
+        assert len(config.enrichment.resources) == 1
         assert config.output.field == "relatedIdentifiers"
         assert config.output.action == "insert"
     finally:

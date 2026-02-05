@@ -103,9 +103,9 @@ ProcessResourceConfig = ResourceConfig
 
 @dataclass
 class EnrichmentConfig:
-    """Configuration for enrichment sources and process resources."""
+    """Configuration for enrichment sources and resources."""
     sources: List[SourceConfig]
-    process_resources: List[ProcessResourceConfig]
+    resources: List[ResourceConfig]
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "EnrichmentConfig":
@@ -114,16 +114,18 @@ class EnrichmentConfig:
         for src in data.get("sources", []):
             sources.append(SourceConfig.from_dict(src))
 
-        process_resources = []
-        for pr in data.get("processResources", data.get("process_resources", [])):
-            process_resources.append(ProcessResourceConfig.from_dict(pr))
+        resources = []
+        # Support both old 'processResources' and new 'resources' key
+        resources_data = data.get("resources", data.get("processResources", []))
+        for r in resources_data:
+            resources.append(ResourceConfig.from_dict(r))
 
         if not sources:
             raise ValueError("At least one source is required in enrichment config")
-        if not process_resources:
-            raise ValueError("At least one processResource is required in enrichment config")
+        if not resources:
+            raise ValueError("At least one resource is required in enrichment config")
 
-        return cls(sources=sources, process_resources=process_resources)
+        return cls(sources=sources, resources=resources)
 
 
 @dataclass
