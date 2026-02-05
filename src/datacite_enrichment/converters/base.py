@@ -11,7 +11,7 @@ from ..core.enrichment import (
     Affiliation,
     EnrichmentRecord,
     NameIdentifier,
-    ProcessResource,
+    Resource,
     Source,
 )
 from ..core.enrichment.builder import EnrichmentBuilder
@@ -211,7 +211,7 @@ class BaseTransformer(ABC):
 
         # Convert config objects to enrichment objects
         contributors = self._build_sources(config)
-        resources = self._build_process_resources(config)
+        resources = self._build_resources(config)
 
         self.builder = EnrichmentBuilder(
             contributors=contributors,
@@ -251,18 +251,18 @@ class BaseTransformer(ABC):
             ))
         return sources
 
-    def _build_process_resources(self, config: TransformerConfig) -> List[ProcessResource]:
-        """Convert process resource configs to ProcessResource objects."""
+    def _build_resources(self, config: TransformerConfig) -> List[Resource]:
+        """Convert resource configs to Resource objects."""
         return [
-            ProcessResource(
-                related_identifier=pr.related_identifier,
-                related_identifier_type=pr.related_identifier_type,
-                relation_type=pr.relation_type,
-                resource_type_general=pr.resource_type_general,
-                related_metadata_scheme=pr.related_metadata_scheme,
-                scheme_uri=pr.scheme_uri,
+            Resource(
+                related_identifier=r.related_identifier,
+                related_identifier_type=r.related_identifier_type,
+                relation_type=r.relation_type,
+                resource_type_general=r.resource_type_general,
+                related_metadata_scheme=r.related_metadata_scheme,
+                scheme_uri=r.scheme_uri,
             )
-            for pr in config.enrichment.resources
+            for r in config.enrichment.resources
         ]
 
     def derive_doi(self, input_record: Dict[str, Any]) -> Optional[str]:
