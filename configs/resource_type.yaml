@@ -1,0 +1,31 @@
+enrichment:
+  sources:
+    - name: "COMET"
+      nameType: "Organizational"
+      contributorType: "Producer"
+  resources:
+    - relatedIdentifier: "10.82461/m8a8-m211"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "10.82461/PLACEHOLDER-resource-type"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
+
+input:
+  format: "json_array"
+  target_doi_field: "doi"
+
+doi_derivation:
+  type: "direct"
+
+output:
+  field: "types"
+  action: "update"
+
+mapping:
+  - source_field: "inferredResourceTypeGeneral"
+    target:
+      types:
+        resourceTypeGeneral: "{value}"

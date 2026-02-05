@@ -3,11 +3,15 @@ enrichment:
     - name: "COMET"
       nameType: "Organizational"
       contributorType: "Producer"
-  processResources:
-    - relatedIdentifier: ""
+  resources:
+    - relatedIdentifier: "10.82461/m8a8-m211"
       relatedIdentifierType: "DOI"
-      relationType: "IsDescribedBy"
-      resourceTypeGeneral: "Other"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "10.82461/PLACEHOLDER-preprint-matching"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
 
 input:
   format: "json_array"
