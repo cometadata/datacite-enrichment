@@ -83,7 +83,7 @@ class FulltextUrlsTransformer(BaseTransformer):
                 "relationType": "References",
             }
 
-            enrichment = self.builder.create_insert_child(
+            enrichment = self.builder.create_insert(
                 doi=doi,
                 field="relatedIdentifiers",
                 enriched_value=enriched_value,
