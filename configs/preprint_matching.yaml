@@ -8,7 +8,7 @@ enrichment:
       relatedIdentifierType: "DOI"
       relationType: "IsDocumentedBy"
       resourceTypeGeneral: "Project"
-    - relatedIdentifier: "10.82461/PLACEHOLDER-preprint-matching"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/arxiv-preprint-matching-results"
       relatedIdentifierType: "DOI"
       relationType: "IsDerivedFrom"
       resourceTypeGeneral: "Dataset"
@@ -19,6 +19,7 @@ input:
 
 doi_derivation:
   type: "direct"
+  source_field: "input_doi"
 
 output:
   field: "relatedIdentifiers"
