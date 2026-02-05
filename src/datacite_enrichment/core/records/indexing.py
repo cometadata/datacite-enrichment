@@ -77,11 +77,19 @@ class RecordsIndex:
         self._records: Dict[str, MinimalRecord] = {}
         self._built = False
 
-    def build_index(self, records_path: Optional[Union[str, Path]] = None) -> int:
+    def build_index(
+        self,
+        records_path: Optional[Union[str, Path]] = None,
+        doi_filter: Optional[Set[str]] = None,
+    ) -> int:
         """Build the index by streaming through the records file.
 
         Args:
             records_path: Path to records file (overrides constructor path).
+            doi_filter: Optional set of normalized DOIs (lowercase) to include.
+                If provided, only records with DOIs in this set will be indexed.
+                DOIs must be pre-normalized by caller using normalize_doi().
+                If None, all records are indexed.
 
         Returns:
             Number of records indexed.
@@ -99,7 +107,10 @@ class RecordsIndex:
         if not self.records_path.exists():
             raise FileNotFoundError(f"Records file not found: {self.records_path}")
 
-        logger.info(f"Building index from {self.records_path}")
+        if doi_filter is not None:
+            logger.info(f"Building filtered index from {self.records_path} ({len(doi_filter)} DOIs in filter)")
+        else:
+            logger.info(f"Building index from {self.records_path}")
 
         self._records.clear()
         count = 0
@@ -121,6 +132,9 @@ class RecordsIndex:
                     minimal = MinimalRecord.from_record(record)
 
                     if minimal.doi:
+                        # Skip if not in filter (when filter provided)
+                        if doi_filter is not None and minimal.doi not in doi_filter:
+                            continue
                         self._records[minimal.doi] = minimal
                         count += 1
 
