@@ -37,10 +37,10 @@ def test_config_has_valid_action(config_path):
 
 @pytest.mark.parametrize("config_path", get_all_config_files(), ids=lambda p: p.name)
 def test_config_has_required_enrichment_fields(config_path):
-    """Config should have sources and processResources."""
+    """Config should have sources and resources."""
     config = load_config(config_path)
     assert len(config.enrichment.sources) >= 1, "Config must have at least one source"
-    assert len(config.enrichment.process_resources) >= 1, "Config must have at least one processResource"
+    assert len(config.enrichment.resources) >= 1, "Config must have at least one resource"
 
 
 def test_preprint_matching_produces_valid_enrichment():
