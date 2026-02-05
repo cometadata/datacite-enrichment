@@ -1,0 +1,94 @@
+"""SQLite-backed index for DataCite records."""
+
+import json
+import logging
+import sqlite3
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Union
+
+from .indexing import MinimalRecord
+from ..identifiers.doi import normalize_doi
+
+logger = logging.getLogger(__name__)
+
+
+class RecordsSQLiteIndex:
+    """SQLite-backed index for looking up DataCite records by DOI.
+
+    Provides same interface as RecordsIndex but stores data in SQLite
+    for scalability with 10M+ records.
+    """
+
+    def __init__(self, db_path: Union[str, Path]):
+        """Initialize connection to SQLite database.
+
+        Args:
+            db_path: Path to SQLite database file.
+        """
+        self.db_path = Path(db_path)
+        self._conn: Optional[sqlite3.Connection] = None
+        self._connect()
+
+    def _connect(self) -> None:
+        """Establish database connection."""
+        self._conn = sqlite3.connect(str(self.db_path))
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+
+    def _create_tables(self) -> None:
+        """Create database schema."""
+        self._conn.execute("""
+            CREATE TABLE IF NOT EXISTS records (
+                doi TEXT PRIMARY KEY,
+                creators TEXT,
+                related_identifiers TEXT
+            )
+        """)
+        self._conn.commit()
+
+    def _insert_record(
+        self,
+        doi: str,
+        creators: List[Dict[str, Any]],
+        related_identifiers: List[Dict[str, Any]],
+    ) -> None:
+        """Insert or replace a record."""
+        self._conn.execute(
+            "INSERT OR REPLACE INTO records (doi, creators, related_identifiers) VALUES (?, ?, ?)",
+            (normalize_doi(doi), json.dumps(creators), json.dumps(related_identifiers))
+        )
+
+    def has_doi(self, doi: str) -> bool:
+        """Check if DOI exists in the index."""
+        cursor = self._conn.execute(
+            "SELECT 1 FROM records WHERE doi = ?",
+            (normalize_doi(doi),)
+        )
+        return cursor.fetchone() is not None
+
+    def get_record(self, doi: str) -> Optional[MinimalRecord]:
+        """Get minimal record by DOI."""
+        cursor = self._conn.execute(
+            "SELECT doi, creators, related_identifiers FROM records WHERE doi = ?",
+            (normalize_doi(doi),)
+        )
+        row = cursor.fetchone()
+        if row:
+            return MinimalRecord(
+                doi=row[0],
+                creators=json.loads(row[1]) if row[1] else [],
+                related_identifiers=json.loads(row[2]) if row[2] else [],
+            )
+        return None
+
+    def close(self) -> None:
+        """Close database connection."""
+        if self._conn:
+            self._conn.close()
+            self._conn = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
