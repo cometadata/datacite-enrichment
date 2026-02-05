@@ -5,7 +5,6 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from ..config import TransformerConfig
-from ..core.records.indexing import RecordsIndex
 from .base import BaseTransformer, TransformResult
 
 
@@ -29,7 +28,7 @@ class FulltextUrlsTransformer(BaseTransformer):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
         """Initialize the transformer.

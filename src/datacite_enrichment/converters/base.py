@@ -15,7 +15,6 @@ from ..core.enrichment import (
     Source,
 )
 from ..core.enrichment.builder import EnrichmentBuilder
-from ..core.records.indexing import RecordsIndex
 from ..core.identifiers.doi import extract_doi_with_pattern, normalize_doi
 from ..core.exceptions import EnrichmentError
 
@@ -195,7 +194,7 @@ class BaseTransformer(ABC):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
         """Initialize the transformer.

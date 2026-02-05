@@ -4,7 +4,6 @@ import logging
 from typing import Any, Dict, Optional
 
 from ..config import TransformerConfig
-from ..core.records.indexing import RecordsIndex
 from .base import BaseTransformer, TransformResult
 
 
@@ -25,7 +24,7 @@ class ResourceTypeTransformer(BaseTransformer):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
         super().__init__(config, records_index, logger)

@@ -12,7 +12,6 @@ from ..core.names.matching import (
     MatchStrategy,
     NameMatchingConfig as MatcherConfig,
 )
-from ..core.records.indexing import RecordsIndex
 from .base import BaseTransformer, TransformResult
 
 
@@ -42,7 +41,7 @@ class AuthorAffiliationsTransformer(BaseTransformer):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
         """Initialize the author affiliations transformer.
