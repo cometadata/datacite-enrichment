@@ -4,7 +4,7 @@ from datacite_enrichment.core.enrichment.record import (
     NameIdentifier,
     Affiliation,
     Source,
-    ProcessResource,
+    Resource,
     EnrichmentRecord,
     EnrichmentBatch,
 )
@@ -53,14 +53,14 @@ def test_source_to_dict():
     assert result["contributorType"] == "Producer"
 
 
-def test_process_resource_to_dict():
-    """ProcessResource serializes as relatedIdentifier structure."""
-    pr = ProcessResource(
+def test_resource_to_dict():
+    """Resource serializes as relatedIdentifier structure."""
+    r = Resource(
         related_identifier="10.1234/test",
         related_identifier_type="DOI",
         relation_type="IsDescribedBy",
     )
-    result = pr.to_dict()
+    result = r.to_dict()
     assert result["relatedIdentifier"] == "10.1234/test"
     assert result["relatedIdentifierType"] == "DOI"
     assert result["relationType"] == "IsDescribedBy"
@@ -71,7 +71,7 @@ def test_enrichment_record_to_dict_insert():
     record = EnrichmentRecord(
         doi="10.1234/test",
         contributors=[Source(name="Test", contributor_type="Producer")],
-        resources=[ProcessResource(
+        resources=[Resource(
             related_identifier="10.5678/resource",
             related_identifier_type="DOI",
             relation_type="IsDescribedBy",
@@ -105,7 +105,7 @@ def test_enrichment_record_to_dict_update():
     record = EnrichmentRecord(
         doi="10.1234/test",
         contributors=[Source(name="Test", contributor_type="Producer")],
-        resources=[ProcessResource(
+        resources=[Resource(
             related_identifier="10.5678/resource",
             related_identifier_type="DOI",
             relation_type="IsDescribedBy",
@@ -127,7 +127,7 @@ def test_enrichment_record_to_dict_update_child():
     record = EnrichmentRecord(
         doi="10.1234/test",
         contributors=[Source(name="Test", contributor_type="Producer")],
-        resources=[ProcessResource(
+        resources=[Resource(
             related_identifier="10.5678/resource",
             related_identifier_type="DOI",
             relation_type="IsDescribedBy",
@@ -149,7 +149,7 @@ def test_enrichment_record_to_dict_delete_child():
     record = EnrichmentRecord(
         doi="10.1234/test",
         contributors=[Source(name="Test", contributor_type="Producer")],
-        resources=[ProcessResource(
+        resources=[Resource(
             related_identifier="10.5678/resource",
             related_identifier_type="DOI",
             relation_type="IsDescribedBy",
@@ -171,7 +171,7 @@ def test_enrichment_record_to_json():
     record = EnrichmentRecord(
         doi="10.1234/test",
         contributors=[Source(name="Test", contributor_type="Producer")],
-        resources=[ProcessResource(
+        resources=[Resource(
             related_identifier="10.5678/resource",
             related_identifier_type="DOI",
             relation_type="IsDescribedBy",

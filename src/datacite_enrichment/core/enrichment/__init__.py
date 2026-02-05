@@ -3,18 +3,22 @@ from .record import (
     NameIdentifier,
     Affiliation,
     Source,
-    ProcessResource,
+    Resource,
     EnrichmentRecord,
     EnrichmentBatch,
     _iso_timestamp,
 )
 from .builder import EnrichmentBuilder
 
+# Backward compatibility alias
+ProcessResource = Resource
+
 __all__ = [
     "NameIdentifier",
     "Affiliation",
     "Source",
-    "ProcessResource",
+    "Resource",
+    "ProcessResource",  # Deprecated: use Resource instead
     "EnrichmentRecord",
     "EnrichmentBatch",
     "EnrichmentBuilder",

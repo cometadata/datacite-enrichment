@@ -3,14 +3,14 @@
 import pytest
 
 from datacite_enrichment.core.enrichment.builder import EnrichmentBuilder
-from datacite_enrichment.core.enrichment.record import Source, ProcessResource
+from datacite_enrichment.core.enrichment.record import Source, Resource
 
 
 @pytest.fixture
 def builder():
     """Create a builder with test sources and resources."""
     sources = [Source(name="Test Source", contributor_type="Producer")]
-    resources = [ProcessResource(
+    resources = [Resource(
         related_identifier="10.1234/process",
         related_identifier_type="DOI",
         relation_type="IsDescribedBy",

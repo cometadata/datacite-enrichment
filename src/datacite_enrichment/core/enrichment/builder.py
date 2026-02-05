@@ -4,7 +4,7 @@ from typing import Any, List, Literal, Optional
 
 from .record import (
     EnrichmentRecord,
-    ProcessResource,
+    Resource,
     Source,
 )
 
@@ -15,7 +15,7 @@ class EnrichmentBuilder:
     def __init__(
         self,
         contributors: List[Source],
-        resources: List[ProcessResource],
+        resources: List[Resource],
     ):
         """Initialize the builder.
 

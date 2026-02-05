@@ -98,8 +98,8 @@ class Source:
 
 
 @dataclass
-class ProcessResource:
-    """A process resource related to an enrichment.
+class Resource:
+    """A resource related to an enrichment.
 
     Follows DataCite schema relatedIdentifier structure to link
     to resources related to the enrichment process (datasets, models, etc).
@@ -110,7 +110,7 @@ class ProcessResource:
     resource_type_general: Optional[str] = None
     related_metadata_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
-    scheme_type: Optional[str] = None
+    # Note: scheme_type removed - not in enrichment_input_schema.json
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
@@ -125,8 +125,6 @@ class ProcessResource:
             result["relatedMetadataScheme"] = self.related_metadata_scheme
         if self.scheme_uri:
             result["schemeUri"] = self.scheme_uri
-        if self.scheme_type:
-            result["schemeType"] = self.scheme_type
         return result
 
 
@@ -140,7 +138,7 @@ class EnrichmentRecord:
     """
     doi: str
     contributors: List[Source]
-    resources: List[ProcessResource]
+    resources: List[Resource]
     action: Literal["update", "updateChild", "insert", "deleteChild"]
     field: str
     original_value: Optional[Dict[str, Any]] = None
