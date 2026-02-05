@@ -1,15 +1,14 @@
 """Orchestrates merging of enrichments with DataCite records."""
 
-import gzip
 import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ..core.records.indexing import EnrichmentIndex, ParsedEnrichment
+from ..core.records.sqlite_index import RecordsSQLiteIndex
 from .actions import MergeActionHandler
-from ..core.identifiers.doi import normalize_doi
 from ..core.exceptions import EnrichmentError
 
 logger = logging.getLogger(__name__)
@@ -82,13 +81,13 @@ class Merger:
     Supports:
     - Multiple enrichment files
     - Union mode (DOIs in any file) or intersection mode (DOIs in all files)
-    - Memory-efficient streaming processing
+    - SQLite-backed record lookups for scalability
     - Full enrichment provenance preservation
     """
 
     def __init__(
         self,
-        records_path: Union[str, Path],
+        records_index: RecordsSQLiteIndex,
         enrichment_paths: List[Union[str, Path]],
         mode: str = "union",
         primary_path: Optional[Union[str, Path]] = None,
@@ -97,7 +96,7 @@ class Merger:
         """Initialize the merger.
 
         Args:
-            records_path: Path to records.jsonl.gz file.
+            records_index: Pre-built SQLite records index.
             enrichment_paths: List of enrichment JSONL file paths.
             mode: Merge mode - "union", "intersection", or "primary".
             primary_path: Path to primary file (required for "primary" mode).
@@ -112,7 +111,7 @@ class Merger:
         if mode == "primary" and primary_path is None:
             raise ValueError("primary mode requires --primary option to specify the primary file")
 
-        self.records_path = Path(records_path)
+        self.records_index = records_index
         self.enrichment_paths = [Path(p) for p in enrichment_paths]
         self.mode = mode
         self.primary_path = Path(primary_path) if primary_path else None
@@ -159,6 +158,8 @@ class Merger:
         Args:
             output_path: Path for output JSONL file.
             include_unenriched: If True, include records with no enrichments.
+                Note: This option is ignored when using SQLite index since
+                we only iterate over DOIs with enrichments.
 
         Returns:
             MergeStats with operation statistics.
@@ -173,78 +174,38 @@ class Merger:
         logger.info(f"Processing {len(target_dois):,} DOIs in {self.mode} mode")
 
         with open(output_path, "w", encoding="utf-8") as out_file:
-            for record in self._stream_records():
-                doi = self._get_record_doi(record)
-                if not doi:
+            for doi in target_dois:
+                # Look up record from SQLite index
+                minimal_record = self.records_index.get_record(doi)
+
+                if minimal_record is None:
+                    self._stats.add_skip("record_not_found")
                     continue
 
-                has_enrichments = doi in target_dois
+                # Build record dict for merging
+                record = {
+                    "doi": minimal_record.doi,
+                    "creators": minimal_record.creators,
+                    "relatedIdentifiers": minimal_record.related_identifiers,
+                }
 
-                if has_enrichments:
-                    enrichments = self._enrichment_index.get_enrichments(doi)
-                    merged_record, enrichment_metadata = self._merge_record(record, enrichments)
-                    merged_record["enrichments"] = enrichment_metadata
+                # Get enrichments and merge
+                enrichments = self._enrichment_index.get_enrichments(doi)
+                merged_record, enrichment_metadata = self._merge_record(record, enrichments)
+                merged_record["enrichments"] = enrichment_metadata
 
-                    out_file.write(json.dumps(merged_record, ensure_ascii=False) + "\n")
-                    self._stats.records_processed += 1
+                out_file.write(json.dumps(merged_record, ensure_ascii=False) + "\n")
+                self._stats.records_processed += 1
 
-                    if enrichment_metadata:
-                        self._stats.records_modified += 1
-                    else:
-                        self._stats.records_unmodified += 1
-
-                elif include_unenriched:
-                    record["enrichments"] = []
-                    out_file.write(json.dumps(record, ensure_ascii=False) + "\n")
-                    self._stats.records_processed += 1
+                if enrichment_metadata:
+                    self._stats.records_modified += 1
+                else:
                     self._stats.records_unmodified += 1
 
         logger.info(f"Merge complete. Output: {output_path}")
         logger.info(self._stats.summary())
 
         return self._stats
-
-    def _stream_records(self) -> Iterator[Dict[str, Any]]:
-        """Stream records from the records file.
-
-        Yields:
-            Individual record dictionaries.
-        """
-        if not self.records_path.exists():
-            raise FileNotFoundError(f"Records file not found: {self.records_path}")
-
-        if self.records_path.suffix == ".gz":
-            open_func = lambda p: gzip.open(p, "rt", encoding="utf-8")
-        else:
-            open_func = lambda p: open(p, "r", encoding="utf-8")
-
-        with open_func(self.records_path) as f:
-            for line_num, line in enumerate(f, 1):
-                line = line.strip()
-                if not line:
-                    continue
-
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Invalid JSON at line {line_num}: {e}")
-
-    def _get_record_doi(self, record: Dict[str, Any]) -> Optional[str]:
-        """Extract and normalize DOI from record.
-
-        Args:
-            record: Record dictionary.
-
-        Returns:
-            Normalized DOI or None.
-        """
-        # Handle JSON:API format
-        if "attributes" in record:
-            doi = record["attributes"].get("doi", "")
-        else:
-            doi = record.get("doi", "")
-
-        return normalize_doi(doi) if doi else None
 
     def _merge_record(
         self,
@@ -263,7 +224,7 @@ class Merger:
         # Make a deep copy to avoid modifying original
         merged = json.loads(json.dumps(record))
         applied_metadata: List[Dict[str, Any]] = []
-        doi = self._get_record_doi(record) or ""
+        doi = record.get("doi", "")
 
         for enrichment in enrichments:
             try:
@@ -311,7 +272,7 @@ class Merger:
 
 
 def merge_enrichments(
-    records_path: Union[str, Path],
+    records_index: RecordsSQLiteIndex,
     enrichment_paths: List[Union[str, Path]],
     output_path: Union[str, Path],
     mode: str = "union",
@@ -323,7 +284,7 @@ def merge_enrichments(
     """Convenience function to merge enrichments with records.
 
     Args:
-        records_path: Path to records.jsonl.gz file.
+        records_index: Pre-built SQLite records index.
         enrichment_paths: List of enrichment JSONL file paths.
         output_path: Path for output JSONL file.
         mode: Merge mode - "union", "intersection", or "primary".
@@ -336,7 +297,7 @@ def merge_enrichments(
         MergeStats with operation statistics.
     """
     merger = Merger(
-        records_path=records_path,
+        records_index=records_index,
         enrichment_paths=enrichment_paths,
         mode=mode,
         primary_path=primary_path,
