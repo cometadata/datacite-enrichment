@@ -6,6 +6,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from tqdm import tqdm
+
 from .indexing import MinimalRecord
 from ..identifiers.doi import normalize_doi
 
@@ -261,7 +263,7 @@ class RecordsSQLiteIndex:
 
         logger.info(f"Building index from {input_path}")
 
-        for record in stream_jsonl(input_path):
+        for record in tqdm(stream_jsonl(input_path), desc="Records", unit="rec"):
             doi, creators, related_ids = cls._extract_record_data(record)
 
             if doi:
@@ -272,7 +274,6 @@ class RecordsSQLiteIndex:
                 if batch_count >= batch_size:
                     index._conn.commit()
                     batch_count = 0
-                    logger.info(f"Indexed {count:,} records...")
 
         index._conn.commit()
         logger.info(f"Index complete: {count:,} records")
@@ -320,23 +321,17 @@ class RecordsSQLiteIndex:
 
         total_count = 0
         batch_count = 0
-        files_processed = 0
         files_skipped = 0
 
-        for file_path in all_files:
-            files_processed += 1
-            file_count = 0
-
+        for file_path in tqdm(all_files, desc="Files", unit="file"):
             try:
-                logger.info(f"Processing file {files_processed}/{len(all_files)}: {file_path.name}")
-
                 for record in stream_jsonl(file_path):
                     try:
                         doi, creators, related_ids = cls._extract_record_data(record)
 
                         if doi:
                             index._insert_record(doi, creators, related_ids)
-                            file_count += 1
+                            total_count += 1
                             batch_count += 1
 
                             if batch_count >= batch_size:
@@ -345,14 +340,12 @@ class RecordsSQLiteIndex:
                     except Exception as e:
                         logger.warning(f"Error processing record in {file_path.name}: {e}")
 
-                total_count += file_count
-
             except Exception as e:
                 logger.warning(f"Skipping corrupted file {file_path.name}: {e}")
                 files_skipped += 1
 
         index._conn.commit()
-        logger.info(f"Index complete: {total_count:,} records from {files_processed - files_skipped} files")
+        logger.info(f"Index complete: {total_count:,} records from {len(all_files) - files_skipped} files")
 
         if files_skipped > 0:
             logger.warning(f"Skipped {files_skipped} corrupted files")
