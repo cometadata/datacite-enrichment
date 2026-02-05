@@ -81,6 +81,99 @@ class RecordsSQLiteIndex:
             )
         return None
 
+    def get_creators(self, doi: str) -> List[Dict[str, Any]]:
+        """Get creators for a DOI.
+
+        Args:
+            doi: DOI to look up.
+
+        Returns:
+            List of creator objects, empty if DOI not found.
+        """
+        record = self.get_record(doi)
+        return record.creators if record else []
+
+    def get_related_identifiers(self, doi: str) -> List[Dict[str, Any]]:
+        """Get related identifiers for a DOI.
+
+        Args:
+            doi: DOI to look up.
+
+        Returns:
+            List of related identifier objects, empty if DOI not found.
+        """
+        record = self.get_record(doi)
+        return record.related_identifiers if record else []
+
+    def has_related_identifier(
+        self,
+        doi: str,
+        related_id: str,
+        relation_type: Optional[str] = None
+    ) -> bool:
+        """Check if a related identifier already exists.
+
+        Args:
+            doi: DOI of the record to check.
+            related_id: Related identifier value to look for.
+            relation_type: Optional relation type to match.
+
+        Returns:
+            True if the related identifier exists.
+        """
+        related_ids = self.get_related_identifiers(doi)
+        related_id_normalized = normalize_doi(related_id)
+
+        for rel in related_ids:
+            rel_id = normalize_doi(rel.get("relatedIdentifier", ""))
+            if rel_id == related_id_normalized:
+                if relation_type is None:
+                    return True
+                if rel.get("relationType") == relation_type:
+                    return True
+        return False
+
+    def has_relation_type(
+        self,
+        doi: str,
+        relation_type: str,
+        identifier_type: Optional[str] = None
+    ) -> bool:
+        """Check if record has ANY related identifier with the given relation type.
+
+        Args:
+            doi: DOI of the record to check.
+            relation_type: Relation type to look for.
+            identifier_type: Optional identifier type to match.
+
+        Returns:
+            True if any related identifier matches the criteria.
+        """
+        related_ids = self.get_related_identifiers(doi)
+
+        for rel in related_ids:
+            if rel.get("relationType") == relation_type:
+                if identifier_type is None:
+                    return True
+                if rel.get("relatedIdentifierType") == identifier_type:
+                    return True
+        return False
+
+    @property
+    def doi_count(self) -> int:
+        """Number of DOIs in the index."""
+        cursor = self._conn.execute("SELECT COUNT(*) FROM records")
+        return cursor.fetchone()[0]
+
+    @property
+    def is_built(self) -> bool:
+        """Whether the index has been built (table exists with data)."""
+        try:
+            cursor = self._conn.execute("SELECT COUNT(*) FROM records")
+            return cursor.fetchone()[0] > 0
+        except sqlite3.OperationalError:
+            return False
+
     def close(self) -> None:
         """Close database connection."""
         if self._conn:

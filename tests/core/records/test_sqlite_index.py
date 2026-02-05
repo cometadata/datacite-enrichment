@@ -43,3 +43,166 @@ def test_sqlite_index_has_doi():
 
         assert index.has_doi("10.1234/test") is True
         assert index.has_doi("10.9999/missing") is False
+
+
+def test_sqlite_index_get_creators():
+    """get_creators returns creator list for DOI."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record("10.1234/test", [{"name": "John"}], [])
+        index._conn.commit()
+
+        creators = index.get_creators("10.1234/test")
+        assert creators == [{"name": "John"}]
+
+        # Missing DOI returns empty list
+        assert index.get_creators("10.9999/missing") == []
+
+
+def test_sqlite_index_get_related_identifiers():
+    """get_related_identifiers returns related IDs for DOI."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "References"}]
+        )
+        index._conn.commit()
+
+        related = index.get_related_identifiers("10.1234/test")
+        assert len(related) == 1
+        assert related[0]["relatedIdentifier"] == "10.5678/rel"
+
+
+def test_sqlite_index_has_related_identifier():
+    """has_related_identifier checks for specific related ID."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "References"}]
+        )
+        index._conn.commit()
+
+        assert index.has_related_identifier("10.1234/test", "10.5678/rel") is True
+        assert index.has_related_identifier("10.1234/test", "10.5678/rel", "References") is True
+        assert index.has_related_identifier("10.1234/test", "10.5678/rel", "Cites") is False
+        assert index.has_related_identifier("10.1234/test", "10.9999/other") is False
+
+
+def test_sqlite_index_doi_count():
+    """doi_count returns number of indexed DOIs."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record("10.1234/a", [], [])
+        index._insert_record("10.1234/b", [], [])
+        index._conn.commit()
+
+        assert index.doi_count == 2
+
+
+def test_sqlite_index_is_built_no_table():
+    """is_built returns False when table doesn't exist."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        # Don't create tables - just have empty database
+
+        assert index.is_built is False
+
+
+def test_sqlite_index_is_built_empty_table():
+    """is_built returns False when table exists but is empty."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        # Table exists but no records
+
+        assert index.is_built is False
+
+
+def test_sqlite_index_is_built_with_data():
+    """is_built returns True when table has data."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record("10.1234/test", [], [])
+        index._conn.commit()
+
+        assert index.is_built is True
+
+
+def test_sqlite_index_has_relation_type_match():
+    """has_relation_type returns True when record has matching relation type."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "IsVersionOf", "relatedIdentifierType": "DOI"}]
+        )
+        index._conn.commit()
+
+        assert index.has_relation_type("10.1234/test", "IsVersionOf") is True
+
+
+def test_sqlite_index_has_relation_type_with_identifier_type():
+    """has_relation_type returns True when relation type AND identifier type match."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "IsVersionOf", "relatedIdentifierType": "DOI"}]
+        )
+        index._conn.commit()
+
+        assert index.has_relation_type("10.1234/test", "IsVersionOf", "DOI") is True
+
+
+def test_sqlite_index_has_relation_type_wrong_identifier_type():
+    """has_relation_type returns False when relation type matches but identifier type doesn't."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "IsVersionOf", "relatedIdentifierType": "DOI"}]
+        )
+        index._conn.commit()
+
+        assert index.has_relation_type("10.1234/test", "IsVersionOf", "URL") is False
+
+
+def test_sqlite_index_has_relation_type_no_match():
+    """has_relation_type returns False when relation type doesn't exist."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [],
+            [{"relatedIdentifier": "10.5678/rel", "relationType": "IsVersionOf", "relatedIdentifierType": "DOI"}]
+        )
+        index._conn.commit()
+
+        assert index.has_relation_type("10.1234/test", "Cites") is False
