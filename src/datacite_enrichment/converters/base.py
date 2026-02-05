@@ -262,7 +262,7 @@ class BaseTransformer(ABC):
                 related_metadata_scheme=pr.related_metadata_scheme,
                 scheme_uri=pr.scheme_uri,
             )
-            for pr in config.enrichment.process_resources
+            for pr in config.enrichment.resources
         ]
 
     def derive_doi(self, input_record: Dict[str, Any]) -> Optional[str]:

@@ -20,7 +20,7 @@ def test_base_transformer_builds_with_new_param_names():
         TransformerConfig,
         EnrichmentConfig,
         SourceConfig,
-        ProcessResourceConfig,
+        ResourceConfig,
         InputConfig,
         OutputConfig,
         DOIDerivation,
@@ -29,7 +29,7 @@ def test_base_transformer_builds_with_new_param_names():
     config = TransformerConfig(
         enrichment=EnrichmentConfig(
             sources=[SourceConfig(name="Test", contributor_type="Producer")],
-            process_resources=[ProcessResourceConfig(
+            resources=[ResourceConfig(
                 related_identifier="10.1234/test",
                 related_identifier_type="DOI",
                 relation_type="IsDescribedBy",
