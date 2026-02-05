@@ -5,7 +5,8 @@ from .models import (
     NameIdentifierConfig,
     AffiliationConfig,
     SourceConfig,
-    ProcessResourceConfig,
+    ResourceConfig,
+    ProcessResourceConfig,  # Backwards compatibility alias
     EnrichmentConfig,
     DOIDerivation,
     InputConfig,
@@ -22,7 +23,8 @@ __all__ = [
     "NameIdentifierConfig",
     "AffiliationConfig",
     "SourceConfig",
-    "ProcessResourceConfig",
+    "ResourceConfig",
+    "ProcessResourceConfig",  # Backwards compatibility alias
     "EnrichmentConfig",
     "DOIDerivation",
     "InputConfig",

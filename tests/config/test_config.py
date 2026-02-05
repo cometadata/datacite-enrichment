@@ -6,6 +6,7 @@ import yaml
 from datacite_enrichment.config import load_config, TransformerConfig
 from datacite_enrichment.config.models import (
     SourceConfig,
+    ResourceConfig,
     OutputConfig,
 )
 
@@ -57,3 +58,17 @@ def test_load_config_missing_file():
     import pytest
     with pytest.raises(FileNotFoundError):
         load_config(Path("/nonexistent/config.yaml"))
+
+
+def test_resource_config_from_dict():
+    """ResourceConfig parses camelCase keys."""
+    data = {
+        "relatedIdentifier": "10.1234/test",
+        "relatedIdentifierType": "DOI",
+        "relationType": "IsDocumentedBy",
+        "resourceTypeGeneral": "Project",
+    }
+    config = ResourceConfig.from_dict(data)
+    assert config.related_identifier == "10.1234/test"
+    assert config.relation_type == "IsDocumentedBy"
+    assert config.resource_type_general == "Project"

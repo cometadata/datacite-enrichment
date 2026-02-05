@@ -74,18 +74,18 @@ class SourceConfig:
 
 
 @dataclass
-class ProcessResourceConfig:
-    """Configuration for a process resource (relatedIdentifier structure)."""
+class ResourceConfig:
+    """Configuration for a resource (relatedIdentifier structure)."""
     related_identifier: str
     related_identifier_type: str
     relation_type: str
     resource_type_general: Optional[str] = None
     related_metadata_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
-    scheme_type: Optional[str] = None
+    # Note: scheme_type removed - not in enrichment_input_schema.json
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "ProcessResourceConfig":
+    def from_dict(cls, data: Dict[str, Any]) -> "ResourceConfig":
         """Create from dictionary (supports camelCase keys from YAML)."""
         return cls(
             related_identifier=data.get("relatedIdentifier", data.get("related_identifier", "")),
@@ -94,8 +94,11 @@ class ProcessResourceConfig:
             resource_type_general=data.get("resourceTypeGeneral", data.get("resource_type_general")),
             related_metadata_scheme=data.get("relatedMetadataScheme", data.get("related_metadata_scheme")),
             scheme_uri=data.get("schemeURI", data.get("scheme_uri")),
-            scheme_type=data.get("schemeType", data.get("scheme_type")),
         )
+
+
+# Backwards compatibility alias
+ProcessResourceConfig = ResourceConfig
 
 
 @dataclass
