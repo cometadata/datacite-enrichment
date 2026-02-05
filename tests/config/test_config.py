@@ -1,3 +1,4 @@
+import logging
 import tempfile
 from pathlib import Path
 
@@ -73,3 +74,96 @@ def test_resource_config_from_dict():
     assert config.related_identifier == "10.1234/test"
     assert config.relation_type == "IsDocumentedBy"
     assert config.resource_type_general == "Project"
+
+
+def test_config_warns_missing_project_resource(caplog):
+    """Warning logged when IsDocumentedBy/Project resource missing."""
+    config_data = {
+        "enrichment": {
+            "sources": [{"name": "Test", "contributorType": "Producer"}],
+            "resources": [{
+                "relatedIdentifier": "10.1234/dataset",
+                "relatedIdentifierType": "DOI",
+                "relationType": "IsDerivedFrom",
+                "resourceTypeGeneral": "Dataset",
+            }],
+        },
+        "doi_derivation": {"type": "direct"},
+        "output": {"field": "relatedIdentifiers", "action": "insert"},
+    }
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
+        yaml.dump(config_data, f)
+        path = Path(f.name)
+
+    try:
+        with caplog.at_level(logging.WARNING):
+            load_config(path)
+        assert "IsDocumentedBy/Project" in caplog.text
+    finally:
+        path.unlink()
+
+
+def test_config_warns_missing_dataset_resource(caplog):
+    """Warning logged when IsDerivedFrom/Dataset resource missing."""
+    config_data = {
+        "enrichment": {
+            "sources": [{"name": "Test", "contributorType": "Producer"}],
+            "resources": [{
+                "relatedIdentifier": "10.1234/project",
+                "relatedIdentifierType": "DOI",
+                "relationType": "IsDocumentedBy",
+                "resourceTypeGeneral": "Project",
+            }],
+        },
+        "doi_derivation": {"type": "direct"},
+        "output": {"field": "relatedIdentifiers", "action": "insert"},
+    }
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
+        yaml.dump(config_data, f)
+        path = Path(f.name)
+
+    try:
+        with caplog.at_level(logging.WARNING):
+            load_config(path)
+        assert "IsDerivedFrom/Dataset" in caplog.text
+    finally:
+        path.unlink()
+
+
+def test_config_no_warning_with_both_resources(caplog):
+    """No warning when both required resources present."""
+    config_data = {
+        "enrichment": {
+            "sources": [{"name": "Test", "contributorType": "Producer"}],
+            "resources": [
+                {
+                    "relatedIdentifier": "10.1234/project",
+                    "relatedIdentifierType": "DOI",
+                    "relationType": "IsDocumentedBy",
+                    "resourceTypeGeneral": "Project",
+                },
+                {
+                    "relatedIdentifier": "10.1234/dataset",
+                    "relatedIdentifierType": "DOI",
+                    "relationType": "IsDerivedFrom",
+                    "resourceTypeGeneral": "Dataset",
+                },
+            ],
+        },
+        "doi_derivation": {"type": "direct"},
+        "output": {"field": "relatedIdentifiers", "action": "insert"},
+    }
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
+        yaml.dump(config_data, f)
+        path = Path(f.name)
+
+    try:
+        with caplog.at_level(logging.WARNING):
+            load_config(path)
+        assert "IsDocumentedBy/Project" not in caplog.text
+        assert "IsDerivedFrom/Dataset" not in caplog.text
+    finally:
+        path.unlink()

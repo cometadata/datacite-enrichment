@@ -1,7 +1,10 @@
 """Configuration dataclasses for enrichment converters."""
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -124,6 +127,25 @@ class EnrichmentConfig:
             raise ValueError("At least one source is required in enrichment config")
         if not resources:
             raise ValueError("At least one resource is required in enrichment config")
+
+        # Warn if required resource types are missing
+        has_project = any(
+            r.relation_type == "IsDocumentedBy" and r.resource_type_general == "Project"
+            for r in resources
+        )
+        has_dataset = any(
+            r.relation_type == "IsDerivedFrom" and r.resource_type_general == "Dataset"
+            for r in resources
+        )
+
+        if not has_project:
+            logger.warning(
+                "Config missing required resource: IsDocumentedBy/Project (enrichment documentation)"
+            )
+        if not has_dataset:
+            logger.warning(
+                "Config missing required resource: IsDerivedFrom/Dataset (source dataset)"
+            )
 
         return cls(sources=sources, resources=resources)
 
