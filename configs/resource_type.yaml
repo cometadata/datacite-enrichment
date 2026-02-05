@@ -4,12 +4,12 @@ enrichment:
       nameType: "Organizational"
       contributorType: "Producer"
   resources:
-    - relatedIdentifier: "10.82461/m8a8-m211"
+    - relatedIdentifier: "10.82461/bpzr-jd55"
       relatedIdentifierType: "DOI"
       relationType: "IsDocumentedBy"
       resourceTypeGeneral: "Project"
-    - relatedIdentifier: "10.82461/PLACEHOLDER-resource-type"
-      relatedIdentifierType: "DOI"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/datacite-procedural-resource-type-general-reclassifications"
+      relatedIdentifierType: "URL"
       relationType: "IsDerivedFrom"
       resourceTypeGeneral: "Dataset"
 
@@ -19,6 +19,7 @@ input:
 
 doi_derivation:
   type: "direct"
+  source_field: "doi"
 
 output:
   field: "types"
