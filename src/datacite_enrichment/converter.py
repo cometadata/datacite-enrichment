@@ -3,11 +3,10 @@
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Set, Type, Union
+from typing import Any, Dict, Iterator, List, Optional, Type, Union
 
 from .config import TransformerConfig, load_config
 from .core.enrichment import EnrichmentRecord
-from .core.records.indexing import RecordsIndex
 from .core.validation import is_valid_enrichment
 from .converters import (
     BaseTransformer,
@@ -17,7 +16,7 @@ from .converters import (
     FulltextUrlsTransformer,
     ResourceTypeTransformer,
 )
-from .core.records.streaming import stream_json_array, stream_jsonl, extract_dois_from_input
+from .core.records.streaming import stream_json_array, stream_jsonl
 
 logger = logging.getLogger(__name__)
 
@@ -65,24 +64,22 @@ def get_transformer_class(config: TransformerConfig) -> Type[BaseTransformer]:
 class Converter:
     """Main converter for processing enrichment files.
 
-    Handles loading configurations, building the records index,
-    streaming input files, and writing enrichment output.
+    Handles loading configurations, streaming input files,
+    and writing enrichment output.
     """
 
     def __init__(
         self,
-        records_path: Union[str, Path],
+        records_index: Any,  # Can be RecordsIndex or RecordsSQLiteIndex
         log_level: str = "INFO",
     ):
         """Initialize the converter.
 
         Args:
-            records_path: Path to records.jsonl.gz file.
+            records_index: Pre-built records index (RecordsIndex or RecordsSQLiteIndex).
             log_level: Logging level.
         """
-        self.records_path = Path(records_path)
-        self.records_index = RecordsIndex(self.records_path)
-        self._index_built = False
+        self.records_index = records_index
 
         # Configure logging
         logging.basicConfig(
@@ -125,18 +122,6 @@ class Converter:
 
         logger.info(f"Loading configuration from {config_path}")
         config = load_config(config_path)
-
-        # Pass 1: Extract DOIs from input file
-        logger.info(f"Extracting DOIs from {input_path}")
-        doi_filter = extract_dois_from_input(input_path, config)
-        logger.info(f"Found {len(doi_filter):,} unique DOIs in input")
-
-        # Pass 2: Build filtered index
-        if not self._index_built:
-            logger.info(f"Building filtered index for {len(doi_filter):,} DOIs...")
-            count = self.records_index.build_index(doi_filter=doi_filter)
-            logger.info(f"Index built with {count:,} records")
-            self._index_built = True
 
         transformer_class = get_transformer_class(config)
         transformer = transformer_class(config, self.records_index)
@@ -218,8 +203,7 @@ class Converter:
     ) -> Dict[str, TransformStats]:
         """Convert multiple enrichment files.
 
-        Collects DOIs from all input files before building the index once,
-        then processes each file using the shared filtered index.
+        Processes each file using the pre-built records index.
 
         Args:
             input_configs: List of (input_path, config_path) tuples.
@@ -234,34 +218,17 @@ class Converter:
 
         all_stats = {}
 
-        # Pass 1: Collect DOIs from ALL input files and cache configs
-        logger.info("Pass 1: Collecting DOIs from all input files...")
-        all_dois: Set[str] = set()
+        # Cache configs for processing
         cached_configs: Dict[str, TransformerConfig] = {}
 
         for input_path, config_path in input_configs:
-            input_path = Path(input_path)
             config_path = Path(config_path)
 
             # Load and cache config
             config = load_config(config_path)
             cached_configs[str(config_path)] = config
 
-            # Extract DOIs from this input file
-            dois = extract_dois_from_input(input_path, config)
-            logger.info(f"  {input_path.name}: {len(dois):,} DOIs")
-            all_dois.update(dois)
-
-        logger.info(f"Total unique DOIs from all files: {len(all_dois):,}")
-
-        # Pass 2: Build filtered index with all collected DOIs
-        if not self._index_built:
-            logger.info(f"Building filtered index for {len(all_dois):,} DOIs...")
-            count = self.records_index.build_index(doi_filter=all_dois)
-            logger.info(f"Index built with {count:,} records")
-            self._index_built = True
-
-        # Pass 3: Process files using cached configs
+        # Process files using cached configs
         if combined:
             combined_output = output_dir / "enrichments.jsonl"
             logger.info(f"Writing combined output to {combined_output}")
@@ -380,7 +347,7 @@ class Converter:
 def stream_enrichments(
     input_path: Union[str, Path],
     config_path: Union[str, Path],
-    records_index: RecordsIndex,
+    records_index: Any,  # Can be RecordsIndex or RecordsSQLiteIndex
 ) -> Iterator[EnrichmentRecord]:
     """Stream enrichments from an input file.
 

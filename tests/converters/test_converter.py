@@ -1,21 +1,25 @@
+"""Tests for the Converter class with pre-built index."""
+
 import json
-from unittest.mock import patch
 
 from datacite_enrichment.converter import Converter
+from datacite_enrichment.core.records.sqlite_index import RecordsSQLiteIndex
 
 
-def test_convert_file_builds_filtered_index(tmp_path):
-    """Verify convert_file extracts DOIs and builds filtered index."""
-    # Create minimal input file
+def test_convert_file_uses_prebuilt_index(tmp_path):
+    """Verify convert_file uses the pre-built index to look up records."""
+    # Create minimal input file - using matched_doi which PreprintMatchingTransformer expects
     input_file = tmp_path / "input.jsonl"
-    input_file.write_text('{"doi": "10.1234/test", "value": "enrichment"}\n')
+    input_file.write_text('{"doi": "10.1234/test", "matched_doi": "10.5678/ref", "confidence": 0.9}\n')
 
-    # Create minimal records file
+    # Create a pre-built SQLite index
+    db_path = tmp_path / "records.db"
     records_file = tmp_path / "records.jsonl"
     records_file.write_text(
         json.dumps({"doi": "10.1234/test", "creators": []}) + "\n" +
         json.dumps({"doi": "10.5678/other", "creators": []}) + "\n"
     )
+    index = RecordsSQLiteIndex.build(records_file, db_path)
 
     # Create minimal config
     config_file = tmp_path / "config.yaml"
@@ -36,6 +40,7 @@ enrichment:
 
 input:
   format: "jsonl"
+  target_doi_field: "doi"
 
 doi_derivation:
   type: "direct"
@@ -46,38 +51,43 @@ output:
   action: "insert"
 
 mapping:
-  - source_field: "value"
+  - source_field: "matched_doi"
     target:
       relatedIdentifier: "{value}"
       relatedIdentifierType: "DOI"
-      relationType: "References"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
 """)
 
-    converter = Converter(records_file, log_level="WARNING")
+    converter = Converter(index, log_level="WARNING")
+    output_file = tmp_path / "output.jsonl"
+    stats = converter.convert_file(input_file, config_file, output_file)
 
-    with patch.object(converter.records_index, 'build_index', wraps=converter.records_index.build_index) as mock_build:
-        converter.convert_file(input_file, config_file)
+    # Verify conversion happened successfully
+    assert stats.enrichments_created == 1
 
-        # Verify build_index was called with a doi_filter
-        mock_build.assert_called_once()
-        call_kwargs = mock_build.call_args[1]
-        assert 'doi_filter' in call_kwargs
-        assert call_kwargs['doi_filter'] is not None
-        assert "10.1234/test" in call_kwargs['doi_filter']
+    # Verify output was written
+    assert output_file.exists()
+    output_content = output_file.read_text()
+    assert "10.1234/test" in output_content
 
 
-def test_convert_file_only_indexes_needed_dois(tmp_path):
-    """Verify only DOIs from input file are indexed."""
-    # Input has 1 DOI
+def test_convert_file_handles_missing_doi(tmp_path):
+    """Verify convert_file handles DOIs not in index gracefully."""
+    # Input has a DOI that's not in the index
     input_file = tmp_path / "input.jsonl"
-    input_file.write_text('{"doi": "10.1234/test", "value": "x"}\n')
+    input_file.write_text('{"doi": "10.9999/missing", "matched_doi": "10.5678/ref", "confidence": 0.9}\n')
 
-    # Records file has 2 DOIs
+    # Create a pre-built SQLite index without the DOI
+    db_path = tmp_path / "records.db"
     records_file = tmp_path / "records.jsonl"
     records_file.write_text(
-        json.dumps({"doi": "10.1234/test", "creators": []}) + "\n" +
-        json.dumps({"doi": "10.5678/other", "creators": []}) + "\n"
+        json.dumps({"doi": "10.1234/test", "creators": []}) + "\n"
     )
+    index = RecordsSQLiteIndex.build(records_file, db_path)
 
     config_file = tmp_path / "config.yaml"
     config_file.write_text("""
@@ -97,6 +107,7 @@ enrichment:
 
 input:
   format: "jsonl"
+  target_doi_field: "doi"
 
 doi_derivation:
   type: "direct"
@@ -107,38 +118,43 @@ output:
   action: "insert"
 
 mapping:
-  - source_field: "value"
+  - source_field: "matched_doi"
     target:
       relatedIdentifier: "{value}"
       relatedIdentifierType: "DOI"
-      relationType: "References"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
 """)
 
-    converter = Converter(records_file, log_level="WARNING")
-    converter.convert_file(input_file, config_file)
+    converter = Converter(index, log_level="WARNING")
+    output_file = tmp_path / "output.jsonl"
+    stats = converter.convert_file(input_file, config_file, output_file)
 
-    # Only the DOI from input should be indexed
-    assert converter.records_index.doi_count == 1
-    assert converter.records_index.has_doi("10.1234/test")
-    assert not converter.records_index.has_doi("10.5678/other")
+    # DOI not in index should be skipped (skipped_no_record)
+    assert stats.enrichments_created == 0
+    assert stats.skipped_no_record == 1
 
 
-def test_convert_batch_collects_all_dois_first(tmp_path):
-    """Batch mode should collect DOIs from all files before building index."""
+def test_convert_batch_uses_prebuilt_index(tmp_path):
+    """Batch mode should use the pre-built index for all files."""
     # Create two input files with different DOIs
     input1 = tmp_path / "input1.jsonl"
-    input1.write_text('{"doi": "10.1234/first", "value": "x"}\n')
+    input1.write_text('{"doi": "10.1234/first", "matched_doi": "10.1111/ref1", "confidence": 0.9}\n')
 
     input2 = tmp_path / "input2.jsonl"
-    input2.write_text('{"doi": "10.5678/second", "value": "y"}\n')
+    input2.write_text('{"doi": "10.5678/second", "matched_doi": "10.2222/ref2", "confidence": 0.9}\n')
 
-    # Records file has both DOIs plus one extra
+    # Create a pre-built SQLite index with all DOIs
+    db_path = tmp_path / "records.db"
     records_file = tmp_path / "records.jsonl"
     records_file.write_text(
         json.dumps({"doi": "10.1234/first", "creators": []}) + "\n" +
-        json.dumps({"doi": "10.5678/second", "creators": []}) + "\n" +
-        json.dumps({"doi": "10.9999/unused", "creators": []}) + "\n"
+        json.dumps({"doi": "10.5678/second", "creators": []}) + "\n"
     )
+    index = RecordsSQLiteIndex.build(records_file, db_path)
 
     config_content = """
 enrichment:
@@ -157,6 +173,7 @@ enrichment:
 
 input:
   format: "jsonl"
+  target_doi_field: "doi"
 
 doi_derivation:
   type: "direct"
@@ -167,11 +184,15 @@ output:
   action: "insert"
 
 mapping:
-  - source_field: "value"
+  - source_field: "matched_doi"
     target:
       relatedIdentifier: "{value}"
       relatedIdentifierType: "DOI"
-      relationType: "References"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
 """
 
     config1 = tmp_path / "config1.yaml"
@@ -182,39 +203,34 @@ mapping:
     output_dir = tmp_path / "output"
     output_dir.mkdir()
 
-    converter = Converter(records_file, log_level="WARNING")
+    converter = Converter(index, log_level="WARNING")
+    all_stats = converter.convert_batch(
+        [(input1, config1), (input2, config2)],
+        output_dir,
+    )
 
-    with patch.object(converter.records_index, 'build_index', wraps=converter.records_index.build_index) as mock_build:
-        converter.convert_batch(
-            [(input1, config1), (input2, config2)],
-            output_dir,
-        )
-
-        # build_index should be called exactly once
-        assert mock_build.call_count == 1
-
-        # The filter should contain DOIs from both files
-        call_kwargs = mock_build.call_args[1]
-        doi_filter = call_kwargs['doi_filter']
-        assert "10.1234/first" in doi_filter
-        assert "10.5678/second" in doi_filter
-        assert len(doi_filter) == 2
+    # Both files should have produced enrichments
+    assert len(all_stats) == 2
+    total_enrichments = sum(s.enrichments_created for s in all_stats.values())
+    assert total_enrichments == 2
 
 
-def test_convert_batch_indexes_union_of_dois(tmp_path):
-    """Batch mode index should contain only DOIs from input files."""
+def test_convert_batch_combined_output(tmp_path):
+    """Batch mode with combined=True should write all enrichments to single file."""
     input1 = tmp_path / "input1.jsonl"
-    input1.write_text('{"doi": "10.1234/first", "value": "x"}\n')
+    input1.write_text('{"doi": "10.1234/first", "matched_doi": "10.1111/ref1", "confidence": 0.9}\n')
 
     input2 = tmp_path / "input2.jsonl"
-    input2.write_text('{"doi": "10.5678/second", "value": "y"}\n')
+    input2.write_text('{"doi": "10.5678/second", "matched_doi": "10.2222/ref2", "confidence": 0.9}\n')
 
+    # Create a pre-built SQLite index
+    db_path = tmp_path / "records.db"
     records_file = tmp_path / "records.jsonl"
     records_file.write_text(
         json.dumps({"doi": "10.1234/first", "creators": []}) + "\n" +
-        json.dumps({"doi": "10.5678/second", "creators": []}) + "\n" +
-        json.dumps({"doi": "10.9999/unused", "creators": []}) + "\n"
+        json.dumps({"doi": "10.5678/second", "creators": []}) + "\n"
     )
+    index = RecordsSQLiteIndex.build(records_file, db_path)
 
     config_content = """
 enrichment:
@@ -233,6 +249,7 @@ enrichment:
 
 input:
   format: "jsonl"
+  target_doi_field: "doi"
 
 doi_derivation:
   type: "direct"
@@ -243,11 +260,15 @@ output:
   action: "insert"
 
 mapping:
-  - source_field: "value"
+  - source_field: "matched_doi"
     target:
       relatedIdentifier: "{value}"
       relatedIdentifierType: "DOI"
-      relationType: "References"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
 """
 
     config1 = tmp_path / "config1.yaml"
@@ -258,11 +279,17 @@ mapping:
     output_dir = tmp_path / "output"
     output_dir.mkdir()
 
-    converter = Converter(records_file, log_level="WARNING")
-    converter.convert_batch([(input1, config1), (input2, config2)], output_dir)
+    converter = Converter(index, log_level="WARNING")
+    converter.convert_batch(
+        [(input1, config1), (input2, config2)],
+        output_dir,
+        combined=True,
+    )
 
-    # Index should have exactly 2 DOIs (from both inputs), not 3
-    assert converter.records_index.doi_count == 2
-    assert converter.records_index.has_doi("10.1234/first")
-    assert converter.records_index.has_doi("10.5678/second")
-    assert not converter.records_index.has_doi("10.9999/unused")
+    # Combined output file should exist
+    combined_file = output_dir / "enrichments.jsonl"
+    assert combined_file.exists()
+
+    # Should have 2 lines (one per enrichment)
+    lines = combined_file.read_text().strip().split("\n")
+    assert len(lines) == 2

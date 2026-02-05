@@ -7,8 +7,8 @@ from typing import List, Optional, Tuple
 
 import click
 
-from ...config import load_config
 from ...converter import Converter
+from ...core.records.sqlite_index import RecordsSQLiteIndex
 
 logger = logging.getLogger(__name__)
 
@@ -59,10 +59,10 @@ def _match_inputs_with_configs(
 @click.argument("input_file", type=click.Path(exists=True, path_type=Path))
 @click.argument("config_file", type=click.Path(exists=True, path_type=Path))
 @click.option(
-    "--records", "-r",
+    "--index", "-i",
     required=True,
     type=click.Path(exists=True, path_type=Path),
-    help="Path to records.jsonl.gz file"
+    help="Path to SQLite index database (created with build-index)"
 )
 @click.option(
     "--output", "-o",
@@ -95,7 +95,7 @@ def convert(
     ctx,
     input_file: Path,
     config_file: Path,
-    records: Path,
+    index: Path,
     output: Optional[Path],
     skip_log: Optional[Path],
     capture_input: bool,
@@ -108,13 +108,14 @@ def convert(
     CONFIG_FILE: Path to the YAML configuration file
 
     Example:
-        datacite-enrich convert preprint_matches.json configs/preprint.yaml -r records.jsonl.gz
+        datacite-enrich convert preprint_matches.json configs/preprint.yaml -i records.db
     """
     from ..main import _setup_logging
     _setup_logging(log_level, log_file)
 
     try:
-        converter = Converter(records, log_level)
+        records_index = RecordsSQLiteIndex(index)
+        converter = Converter(records_index, log_level)
         stats = converter.convert_file(
             input_file,
             config_file,
@@ -146,10 +147,10 @@ def convert(
 @click.command()
 @click.argument("input_dir", type=click.Path(exists=True, path_type=Path))
 @click.option(
-    "--records", "-r",
+    "--index", "-i",
     required=True,
     type=click.Path(exists=True, path_type=Path),
-    help="Path to records.jsonl.gz file"
+    help="Path to SQLite index database (created with build-index)"
 )
 @click.option(
     "--output-dir", "-o",
@@ -177,7 +178,7 @@ def convert(
 def batch(
     ctx,
     input_dir: Path,
-    records: Path,
+    index: Path,
     output_dir: Path,
     config_dir: Optional[Path],
     combined: bool,
@@ -188,7 +189,7 @@ def batch(
     INPUT_DIR: Directory containing enrichment source files
 
     Example:
-        datacite-enrich batch ./enrichments/ -r records.jsonl.gz -c ./configs/ -o ./output/
+        datacite-enrich batch ./enrichments/ -i records.db -c ./configs/ -o ./output/
     """
     from ..main import _setup_logging
     _setup_logging(log_level, None)
@@ -203,7 +204,8 @@ def batch(
     click.echo(f"Found {len(input_configs)} input file(s) to process")
 
     try:
-        converter = Converter(records, log_level)
+        records_index = RecordsSQLiteIndex(index)
+        converter = Converter(records_index, log_level)
         all_stats = converter.convert_batch(input_configs, output_dir, combined)
 
         click.echo("\nBatch conversion complete:")
