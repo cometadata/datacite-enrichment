@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Type, Union
+from typing import Dict, Iterator, List, Optional, Type, Union
 
 from .config import TransformerConfig, load_config
 from .core.enrichment import EnrichmentRecord
@@ -12,12 +12,12 @@ from .core.validation import is_valid_enrichment
 from .converters import (
     BaseTransformer,
     TransformStats,
-    SkipRecord,
     PreprintMatchingTransformer,
     AuthorAffiliationsTransformer,
     FulltextUrlsTransformer,
+    ResourceTypeTransformer,
 )
-from .core.records.streaming import stream_json_array, stream_jsonl
+from .core.records.streaming import stream_json_array, stream_jsonl, extract_dois_from_input
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ TRANSFORMER_REGISTRY: Dict[str, Type[BaseTransformer]] = {
     "preprint_matching": PreprintMatchingTransformer,
     "author_affiliations": AuthorAffiliationsTransformer,
     "fulltext_urls": FulltextUrlsTransformer,
+    "resource_type": ResourceTypeTransformer,
 }
 
 
@@ -54,6 +55,8 @@ def get_transformer_class(config: TransformerConfig) -> Type[BaseTransformer]:
         return PreprintMatchingTransformer
     elif output_field == "creators":
         return AuthorAffiliationsTransformer
+    elif output_field == "types":
+        return ResourceTypeTransformer
     else:
         # Default to base class behavior through preprint matching
         return PreprintMatchingTransformer
@@ -86,14 +89,6 @@ class Converter:
             level=getattr(logging, log_level.upper()),
             format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
         )
-
-    def ensure_index_built(self) -> None:
-        """Ensure the records index is built."""
-        if not self._index_built:
-            logger.info("Building records index...")
-            count = self.records_index.build_index()
-            logger.info(f"Index built with {count:,} records")
-            self._index_built = True
 
     def convert_file(
         self,
@@ -131,7 +126,17 @@ class Converter:
         logger.info(f"Loading configuration from {config_path}")
         config = load_config(config_path)
 
-        self.ensure_index_built()
+        # Pass 1: Extract DOIs from input file
+        logger.info(f"Extracting DOIs from {input_path}")
+        doi_filter = extract_dois_from_input(input_path, config)
+        logger.info(f"Found {len(doi_filter):,} unique DOIs in input")
+
+        # Pass 2: Build filtered index
+        if not self._index_built:
+            logger.info(f"Building filtered index for {len(doi_filter):,} DOIs...")
+            count = self.records_index.build_index(doi_filter=doi_filter)
+            logger.info(f"Index built with {count:,} records")
+            self._index_built = True
 
         transformer_class = get_transformer_class(config)
         transformer = transformer_class(config, self.records_index)
@@ -223,8 +228,6 @@ class Converter:
         """
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-
-        self.ensure_index_built()
 
         all_stats = {}
 
