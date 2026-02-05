@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Type, Union
+from typing import Dict, Iterator, List, Optional, Set, Type, Union
 
 from .config import TransformerConfig, load_config
 from .core.enrichment import EnrichmentRecord
@@ -218,6 +218,9 @@ class Converter:
     ) -> Dict[str, TransformStats]:
         """Convert multiple enrichment files.
 
+        Collects DOIs from all input files before building the index once,
+        then processes each file using the shared filtered index.
+
         Args:
             input_configs: List of (input_path, config_path) tuples.
             output_dir: Directory for output files.
@@ -231,6 +234,34 @@ class Converter:
 
         all_stats = {}
 
+        # Pass 1: Collect DOIs from ALL input files and cache configs
+        logger.info("Pass 1: Collecting DOIs from all input files...")
+        all_dois: Set[str] = set()
+        cached_configs: Dict[str, TransformerConfig] = {}
+
+        for input_path, config_path in input_configs:
+            input_path = Path(input_path)
+            config_path = Path(config_path)
+
+            # Load and cache config
+            config = load_config(config_path)
+            cached_configs[str(config_path)] = config
+
+            # Extract DOIs from this input file
+            dois = extract_dois_from_input(input_path, config)
+            logger.info(f"  {input_path.name}: {len(dois):,} DOIs")
+            all_dois.update(dois)
+
+        logger.info(f"Total unique DOIs from all files: {len(all_dois):,}")
+
+        # Pass 2: Build filtered index with all collected DOIs
+        if not self._index_built:
+            logger.info(f"Building filtered index for {len(all_dois):,} DOIs...")
+            count = self.records_index.build_index(doi_filter=all_dois)
+            logger.info(f"Index built with {count:,} records")
+            self._index_built = True
+
+        # Pass 3: Process files using cached configs
         if combined:
             combined_output = output_dir / "enrichments.jsonl"
             logger.info(f"Writing combined output to {combined_output}")
@@ -240,7 +271,7 @@ class Converter:
                     input_path = Path(input_path)
                     config_path = Path(config_path)
 
-                    config = load_config(config_path)
+                    config = cached_configs[str(config_path)]
                     transformer_class = get_transformer_class(config)
                     transformer = transformer_class(config, self.records_index)
 
@@ -261,12 +292,89 @@ class Converter:
         else:
             for input_path, config_path in input_configs:
                 input_path = Path(input_path)
+                config_path = Path(config_path)
                 output_path = output_dir / f"{input_path.stem}_enrichments.jsonl"
 
-                stats = self.convert_file(input_path, config_path, output_path)
+                # Use cached config for processing
+                config = cached_configs[str(config_path)]
+                stats = self._process_file_with_config(
+                    input_path, config, output_path
+                )
                 all_stats[str(input_path)] = stats
 
         return all_stats
+
+    def _process_file_with_config(
+        self,
+        input_path: Path,
+        config: TransformerConfig,
+        output_path: Path,
+        skip_log_path: Optional[Path] = None,
+        capture_skipped_input: bool = False,
+    ) -> TransformStats:
+        """Process a single file with an already-loaded config.
+
+        Internal method used by convert_batch to avoid reloading configs
+        and rebuilding the index.
+
+        Args:
+            input_path: Path to input enrichment file.
+            config: Already-loaded transformer configuration.
+            output_path: Path for output JSONL file.
+            skip_log_path: Path for skip/warning log JSONL.
+            capture_skipped_input: If True, include full input data in skip log.
+
+        Returns:
+            TransformStats with conversion statistics.
+        """
+        if skip_log_path is None:
+            skip_log_path = input_path.parent / f"{input_path.stem}_skipped.jsonl"
+
+        transformer_class = get_transformer_class(config)
+        transformer = transformer_class(config, self.records_index)
+
+        input_format = config.input.format
+        if input_format == "json_array":
+            input_stream = stream_json_array(input_path)
+        else:
+            input_stream = stream_jsonl(input_path)
+
+        logger.info(f"Processing {input_path}")
+        logger.info(f"Output: {output_path}")
+
+        count = 0
+        validation_errors = 0
+        with open(output_path, "w", encoding="utf-8") as f:
+            for enrichment in transformer.process_stream(
+                input_stream,
+                capture_skipped_input=capture_skipped_input
+            ):
+                enrichment_dict = enrichment.to_dict()
+                valid, error = is_valid_enrichment(enrichment_dict)
+                if not valid:
+                    validation_errors += 1
+                    logger.warning(f"Invalid enrichment for DOI {enrichment.doi}: {error}")
+                    transformer.stats.record_skip(
+                        reason="validation_failed",
+                        doi=enrichment.doi,
+                        details=error,
+                    )
+                    continue
+                f.write(json.dumps(enrichment_dict, ensure_ascii=False) + "\n")
+                count += 1
+
+        if validation_errors > 0:
+            logger.warning(f"Skipped {validation_errors} invalid enrichments")
+
+        stats = transformer.get_stats()
+        logger.info(f"Conversion complete: {stats.summary()}")
+        logger.info(f"Output written to {output_path}")
+
+        if stats.skip_log or stats.warning_log:
+            self._write_skip_log(stats, skip_log_path)
+            logger.info(f"Skip log written to {skip_log_path}")
+
+        return stats
 
 
 def stream_enrichments(
