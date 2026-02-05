@@ -1,3 +1,5 @@
+import gzip
+import json
 import tempfile
 from pathlib import Path
 
@@ -249,3 +251,51 @@ def test_sqlite_index_build_from_jsonapi_format():
         record = index.get_record("10.1234/test")
         assert record.creators == [{"name": "John"}]
         assert record.related_identifiers == [{"relatedIdentifier": "10.5678/rel"}]
+
+
+def test_sqlite_index_build_from_directory():
+    """build_from_directory recursively indexes all JSONL files."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        base = Path(tmpdir) / "records"
+
+        # Create nested directory structure
+        subdir1 = base / "updated_2024-01"
+        subdir2 = base / "updated_2024-02"
+        subdir1.mkdir(parents=True)
+        subdir2.mkdir(parents=True)
+
+        # Write records to different files
+        with open(subdir1 / "part_0000.jsonl", "w") as f:
+            f.write(json.dumps({"doi": "10.1234/a", "creators": []}) + "\n")
+
+        with gzip.open(subdir2 / "part_0000.jsonl.gz", "wt") as f:
+            f.write(json.dumps({"doi": "10.5678/b", "creators": []}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_directory(base, db_path)
+
+        assert index.doi_count == 2
+        assert index.has_doi("10.1234/a")
+        assert index.has_doi("10.5678/b")
+
+
+def test_sqlite_index_build_from_directory_skips_corrupted():
+    """build_from_directory logs warning and continues on corrupted files."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        base = Path(tmpdir) / "records"
+        base.mkdir()
+
+        # Write valid file
+        with open(base / "good.jsonl", "w") as f:
+            f.write(json.dumps({"doi": "10.1234/good"}) + "\n")
+
+        # Write corrupted file
+        with open(base / "bad.jsonl", "w") as f:
+            f.write("not valid json\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_directory(base, db_path)
+
+        # Should still index the good record
+        assert index.doi_count == 1
+        assert index.has_doi("10.1234/good")

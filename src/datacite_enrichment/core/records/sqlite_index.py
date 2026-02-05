@@ -238,6 +238,86 @@ class RecordsSQLiteIndex:
 
         return index
 
+    @classmethod
+    def build_from_directory(
+        cls,
+        input_dir: Union[str, Path],
+        db_path: Union[str, Path],
+        batch_size: int = 10000,
+    ) -> "RecordsSQLiteIndex":
+        """Build SQLite index from directory of JSONL files.
+
+        Recursively finds all .jsonl and .jsonl.gz files in the directory
+        and indexes them.
+
+        Args:
+            input_dir: Directory containing JSONL files.
+            db_path: Path for output SQLite database.
+            batch_size: Records per commit batch.
+
+        Returns:
+            RecordsSQLiteIndex instance connected to the built database.
+        """
+        from .streaming import stream_jsonl
+
+        input_dir = Path(input_dir)
+        db_path = Path(db_path)
+
+        # Remove existing database
+        if db_path.exists():
+            db_path.unlink()
+
+        index = cls(db_path)
+        index._create_tables()
+
+        # Find all JSONL files recursively
+        jsonl_files = sorted(input_dir.rglob("*.jsonl"))
+        jsonl_gz_files = sorted(input_dir.rglob("*.jsonl.gz"))
+        all_files = jsonl_files + jsonl_gz_files
+
+        logger.info(f"Found {len(all_files)} JSONL files in {input_dir}")
+
+        total_count = 0
+        batch_count = 0
+        files_processed = 0
+        files_skipped = 0
+
+        for file_path in all_files:
+            files_processed += 1
+            file_count = 0
+
+            try:
+                logger.info(f"Processing file {files_processed}/{len(all_files)}: {file_path.name}")
+
+                for record in stream_jsonl(file_path):
+                    try:
+                        doi, creators, related_ids = cls._extract_record_data(record)
+
+                        if doi:
+                            index._insert_record(doi, creators, related_ids)
+                            file_count += 1
+                            batch_count += 1
+
+                            if batch_count >= batch_size:
+                                index._conn.commit()
+                                batch_count = 0
+                    except Exception as e:
+                        logger.warning(f"Error processing record in {file_path.name}: {e}")
+
+                total_count += file_count
+
+            except Exception as e:
+                logger.warning(f"Skipping corrupted file {file_path.name}: {e}")
+                files_skipped += 1
+
+        index._conn.commit()
+        logger.info(f"Index complete: {total_count:,} records from {files_processed - files_skipped} files")
+
+        if files_skipped > 0:
+            logger.warning(f"Skipped {files_skipped} corrupted files")
+
+        return index
+
     @staticmethod
     def _extract_record_data(record: Dict[str, Any]) -> tuple:
         """Extract DOI, creators, and related identifiers from record.
