@@ -7,6 +7,7 @@ from typing import Optional
 import click
 
 from .commands import (
+    build_index,
     convert,
     batch,
     merge,
@@ -22,6 +23,7 @@ def cli():
     pass
 
 
+cli.add_command(build_index)
 cli.add_command(convert)
 cli.add_command(batch)
 cli.add_command(merge)
