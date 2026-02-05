@@ -206,3 +206,46 @@ def test_sqlite_index_has_relation_type_no_match():
         index._conn.commit()
 
         assert index.has_relation_type("10.1234/test", "Cites") is False
+
+
+def test_sqlite_index_build_from_jsonl():
+    """build_from_file indexes records from JSONL file."""
+    import json
+    with tempfile.TemporaryDirectory() as tmpdir:
+        # Create test JSONL file
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({"doi": "10.1234/a", "creators": [{"name": "Alice"}]}) + "\n")
+            f.write(json.dumps({"doi": "10.5678/b", "creators": [{"name": "Bob"}]}) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_file(jsonl_path, db_path)
+
+        assert index.doi_count == 2
+        assert index.has_doi("10.1234/a")
+        assert index.get_creators("10.1234/a") == [{"name": "Alice"}]
+
+
+def test_sqlite_index_build_from_jsonapi_format():
+    """build_from_file handles JSON:API format (id + attributes)."""
+    import json
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({
+                "id": "10.1234/test",
+                "type": "dois",
+                "attributes": {
+                    "doi": "10.1234/test",
+                    "creators": [{"name": "John"}],
+                    "relatedIdentifiers": [{"relatedIdentifier": "10.5678/rel"}]
+                }
+            }) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_file(jsonl_path, db_path)
+
+        assert index.doi_count == 1
+        record = index.get_record("10.1234/test")
+        assert record.creators == [{"name": "John"}]
+        assert record.related_identifiers == [{"relatedIdentifier": "10.5678/rel"}]

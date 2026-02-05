@@ -185,3 +185,81 @@ class RecordsSQLiteIndex:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
+
+    @classmethod
+    def build_from_file(
+        cls,
+        input_path: Union[str, Path],
+        db_path: Union[str, Path],
+        batch_size: int = 10000,
+    ) -> "RecordsSQLiteIndex":
+        """Build SQLite index from a JSONL file.
+
+        Args:
+            input_path: Path to JSONL file (can be .jsonl or .jsonl.gz).
+            db_path: Path for output SQLite database.
+            batch_size: Records per commit batch.
+
+        Returns:
+            RecordsSQLiteIndex instance connected to the built database.
+        """
+        from .streaming import stream_jsonl
+
+        input_path = Path(input_path)
+        db_path = Path(db_path)
+
+        # Remove existing database
+        if db_path.exists():
+            db_path.unlink()
+
+        index = cls(db_path)
+        index._create_tables()
+
+        count = 0
+        batch_count = 0
+
+        logger.info(f"Building index from {input_path}")
+
+        for record in stream_jsonl(input_path):
+            doi, creators, related_ids = cls._extract_record_data(record)
+
+            if doi:
+                index._insert_record(doi, creators, related_ids)
+                count += 1
+                batch_count += 1
+
+                if batch_count >= batch_size:
+                    index._conn.commit()
+                    batch_count = 0
+                    logger.info(f"Indexed {count:,} records...")
+
+        index._conn.commit()
+        logger.info(f"Index complete: {count:,} records")
+
+        return index
+
+    @staticmethod
+    def _extract_record_data(record: Dict[str, Any]) -> tuple:
+        """Extract DOI, creators, and related identifiers from record.
+
+        Handles both flat format and JSON:API format.
+
+        Args:
+            record: Record dictionary.
+
+        Returns:
+            Tuple of (doi, creators, related_identifiers).
+        """
+        # Handle JSON:API format (id + attributes)
+        if "attributes" in record:
+            attrs = record["attributes"]
+            # DOI can be in record['id'] or attrs['doi']
+            doi = record.get("id") or attrs.get("doi", "")
+        else:
+            attrs = record
+            doi = record.get("doi", "")
+
+        creators = attrs.get("creators", [])
+        related_ids = attrs.get("relatedIdentifiers", [])
+
+        return doi, creators, related_ids
