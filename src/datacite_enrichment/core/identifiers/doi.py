@@ -5,18 +5,10 @@ from typing import Optional
 
 
 def normalize_doi(doi: str) -> str:
-    """Normalize a DOI to lowercase canonical form.
-
-    Args:
-        doi: The DOI to normalize.
-
-    Returns:
-        Normalized lowercase DOI.
-    """
+    """Normalize a DOI to lowercase canonical form."""
     if not doi:
         return ""
 
-    # Remove common prefixes
     doi = doi.strip()
     for prefix in ["https://doi.org/", "http://doi.org/", "doi:"]:
         if doi.lower().startswith(prefix):
@@ -27,14 +19,7 @@ def normalize_doi(doi: str) -> str:
 
 
 def is_valid_doi(doi: str) -> bool:
-    """Check if a string is a valid DOI format.
-
-    Args:
-        doi: String to check.
-
-    Returns:
-        True if valid DOI format, False otherwise.
-    """
+    """Check if a string is a valid DOI format."""
     if not doi:
         return False
 
@@ -44,16 +29,7 @@ def is_valid_doi(doi: str) -> bool:
 
 
 def extract_doi_with_pattern(value: str, pattern: str, template: str) -> Optional[str]:
-    """Extract DOI from a value using regex pattern and template.
-
-    Args:
-        value: The source value to extract from.
-        pattern: Regex pattern to match (should have capture groups).
-        template: Template string with {} placeholders for captured groups.
-
-    Returns:
-        Extracted DOI or None if pattern doesn't match.
-    """
+    """Extract DOI from a value using regex pattern and template."""
     if not value:
         return None
 

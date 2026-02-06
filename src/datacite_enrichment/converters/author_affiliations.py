@@ -12,7 +12,6 @@ from ..core.names.matching import (
     MatchStrategy,
     NameMatchingConfig as MatcherConfig,
 )
-from ..core.records.indexing import RecordsIndex
 from .base import BaseTransformer, TransformResult
 
 
@@ -42,27 +41,15 @@ class AuthorAffiliationsTransformer(BaseTransformer):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
-        """Initialize the author affiliations transformer.
-
-        Args:
-            config: Transformer configuration.
-            records_index: Index of existing DataCite records.
-            logger: Optional logger instance.
-        """
         super().__init__(config, records_index, logger)
 
         self._name_matching_config = self._get_name_matching_config()
         self._match_log: List[Dict[str, Any]] = []
 
     def _get_name_matching_config(self) -> MatcherConfig:
-        """Get name matching configuration from transformer config.
-
-        Returns:
-            MatcherConfig with appropriate settings.
-        """
         if self.config.creator_matching and self.config.creator_matching.name_matching:
             nm = self.config.creator_matching.name_matching
             return MatcherConfig(
@@ -77,15 +64,6 @@ class AuthorAffiliationsTransformer(BaseTransformer):
         return MatcherConfig()
 
     def transform(self, input_record: Dict[str, Any]) -> TransformResult:
-        """Transform author affiliation record to enrichments.
-
-        Args:
-            input_record: Author affiliation record with arxiv_id
-                and prediction array.
-
-        Returns:
-            TransformResult with update_child enrichments for creators.
-        """
         doi = self.derive_doi(input_record)
         if not doi:
             return TransformResult.skip("no_doi")
@@ -189,14 +167,6 @@ class AuthorAffiliationsTransformer(BaseTransformer):
         self,
         affiliations: List[Dict[str, Any]]
     ) -> List[Dict[str, Any]]:
-        """Build DataCite-compliant affiliation objects.
-
-        Args:
-            affiliations: List of affiliation dicts from enrichment source.
-
-        Returns:
-            List of DataCite affiliation objects.
-        """
         result = []
 
         for aff in affiliations:
@@ -217,12 +187,6 @@ class AuthorAffiliationsTransformer(BaseTransformer):
         return result
 
     def _log_match(self, doi: str, match_result: MatchResult) -> None:
-        """Log details of a fuzzy match for review.
-
-        Args:
-            doi: DOI of the record.
-            match_result: Match result with details.
-        """
         log_entry = {
             "doi": doi,
             "enrichment_name": match_result.query_name,
@@ -240,27 +204,13 @@ class AuthorAffiliationsTransformer(BaseTransformer):
         )
 
     def get_match_log(self) -> List[Dict[str, Any]]:
-        """Get all logged fuzzy matches.
-
-        Returns:
-            List of match log entries.
-        """
         return self._match_log
 
     def export_match_log(self, filepath: str) -> int:
-        """Export match log to a JSONL file.
-
-        Args:
-            filepath: Path to output file.
-
-        Returns:
-            Number of entries written.
-        """
         with open(filepath, "w") as f:
             for entry in self._match_log:
                 f.write(json.dumps(entry) + "\n")
         return len(self._match_log)
 
     def clear_match_log(self) -> None:
-        """Clear the match log."""
         self._match_log = []

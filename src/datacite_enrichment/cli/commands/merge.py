@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 import click
 
 from ...merging import Merger
+from ...core.records.sqlite_index import RecordsSQLiteIndex
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +21,10 @@ logger = logging.getLogger(__name__)
     required=True
 )
 @click.option(
-    "--records", "-r",
+    "--index", "-i",
     required=True,
     type=click.Path(exists=True, path_type=Path),
-    help="Path to records.jsonl.gz file"
+    help="Path to SQLite index database (created with build-index)"
 )
 @click.option(
     "--output", "-o",
@@ -62,7 +63,7 @@ logger = logging.getLogger(__name__)
 def merge(
     ctx,
     enrichment_files: Tuple[Path, ...],
-    records: Path,
+    index: Path,
     output: Path,
     mode: str,
     primary: Optional[Path],
@@ -84,10 +85,10 @@ def merge(
 
     Example:
         datacite-enrich merge preprint_enrichments.jsonl author_affiliations.jsonl \\
-            -r records.jsonl.gz -o merged.jsonl --mode union
+            -i records.db -o merged.jsonl --mode union
 
         datacite-enrich merge affiliation.jsonl preprint.jsonl \\
-            -r records.jsonl.gz --mode primary --primary affiliation.jsonl
+            -i records.db --mode primary --primary affiliation.jsonl
     """
     from ..main import _setup_logging
     _setup_logging(log_level, None)
@@ -101,8 +102,9 @@ def merge(
         sys.exit(1)
 
     try:
+        records_index = RecordsSQLiteIndex(index)
         merger = Merger(
-            records_path=records,
+            records_index=records_index,
             enrichment_paths=list(enrichment_files),
             mode=mode,
             primary_path=primary,
@@ -118,7 +120,7 @@ def merge(
             include_unenriched=include_unenriched
         )
 
-        click.echo(f"\nMerge complete!")
+        click.echo("\nMerge complete!")
         click.echo(f"Output: {output}")
         click.echo(f"\n{stats.summary()}")
 

@@ -5,14 +5,13 @@ from .streaming import (
     stream_gzipped_jsonl,
     count_json_array,
     count_jsonl,
-    extract_dois_from_input,
 )
 from .indexing import (
     MinimalRecord,
-    RecordsIndex,
     ParsedEnrichment,
     EnrichmentIndex,
 )
+from .sqlite_index import RecordsSQLiteIndex
 
 __all__ = [
     "stream_json_array",
@@ -20,9 +19,8 @@ __all__ = [
     "stream_gzipped_jsonl",
     "count_json_array",
     "count_jsonl",
-    "extract_dois_from_input",
     "MinimalRecord",
-    "RecordsIndex",
     "ParsedEnrichment",
     "EnrichmentIndex",
+    "RecordsSQLiteIndex",
 ]

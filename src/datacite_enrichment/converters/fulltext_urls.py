@@ -1,11 +1,9 @@
-# src/datacite_enrichment/converters/fulltext_urls.py
 """Transformer for full-text URL extraction results."""
 
 import logging
 from typing import Any, Dict, List, Optional
 
 from ..config import TransformerConfig
-from ..core.records.indexing import RecordsIndex
 from .base import BaseTransformer, TransformResult
 
 
@@ -29,27 +27,12 @@ class FulltextUrlsTransformer(BaseTransformer):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
-        """Initialize the transformer.
-
-        Args:
-            config: Transformer configuration.
-            records_index: Index of existing DataCite records.
-            logger: Optional logger instance.
-        """
         super().__init__(config, records_index, logger)
 
     def transform(self, input_record: Dict[str, Any]) -> TransformResult:
-        """Transform URL extraction record to enrichments.
-
-        Args:
-            input_record: Record with doi and urls array.
-
-        Returns:
-            TransformResult with insert_child enrichments for each URL.
-        """
         doi = self.derive_doi(input_record)
         if not doi:
             return TransformResult.skip("no_doi")

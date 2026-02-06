@@ -1,1 +1,1 @@
-# Name processing utilities
+"""Name processing utilities."""
