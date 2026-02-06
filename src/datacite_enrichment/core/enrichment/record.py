@@ -7,30 +7,17 @@ from typing import Any, Dict, List, Literal, Optional
 
 
 def _iso_timestamp() -> str:
-    """Get current UTC timestamp in ISO format.
-
-    Returns:
-        ISO 8601 formatted timestamp string.
-
-    Note:
-        This function is deprecated and will be removed in a future version.
-        It is kept for backward compatibility with EnrichmentBuilder.
-    """
+    """Get current UTC timestamp in ISO format."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
 class NameIdentifier:
-    """A name identifier for a person or organization.
-
-    Follows DataCite schema nameIdentifier structure.
-    """
     name_identifier: str
     name_identifier_scheme: str
     scheme_uri: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "nameIdentifier": self.name_identifier,
             "nameIdentifierScheme": self.name_identifier_scheme,
@@ -42,17 +29,12 @@ class NameIdentifier:
 
 @dataclass
 class Affiliation:
-    """An affiliation for a person.
-
-    Follows DataCite schema affiliation structure.
-    """
     name: str
     affiliation_identifier: Optional[str] = None
     affiliation_identifier_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {"name": self.name}
         if self.affiliation_identifier:
             result["affiliationIdentifier"] = self.affiliation_identifier
@@ -65,11 +47,6 @@ class Affiliation:
 
 @dataclass
 class Source:
-    """A source contributor for an enrichment.
-
-    Follows DataCite schema contributor structure to credit both
-    individual and organizational contributors.
-    """
     name: str
     contributor_type: str = "Producer"
     name_type: Optional[str] = None  # "Personal" or "Organizational"
@@ -79,7 +56,6 @@ class Source:
     affiliation: List[Affiliation] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "name": self.name,
             "contributorType": self.contributor_type,
@@ -99,21 +75,14 @@ class Source:
 
 @dataclass
 class Resource:
-    """A resource related to an enrichment.
-
-    Follows DataCite schema relatedIdentifier structure to link
-    to resources related to the enrichment process (datasets, models, etc).
-    """
     related_identifier: str
     related_identifier_type: str
     relation_type: str
     resource_type_general: Optional[str] = None
     related_metadata_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
-    # Note: scheme_type removed - not in enrichment_input_schema.json
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "relatedIdentifier": self.related_identifier,
             "relatedIdentifierType": self.related_identifier_type,
@@ -130,12 +99,6 @@ class Resource:
 
 @dataclass
 class EnrichmentRecord:
-    """Represents a single DataCite enrichment record.
-
-    An enrichment record describes a proposed change to a DataCite DOI
-    metadata record, including the contributors, resources, and specific
-    field changes.
-    """
     doi: str
     contributors: List[Source]
     resources: List[Resource]
@@ -145,11 +108,6 @@ class EnrichmentRecord:
     enriched_value: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization.
-
-        Returns:
-            Dictionary representation matching the enrichment schema.
-        """
         result = {
             "doi": self.doi,
             "contributors": [c.to_dict() for c in self.contributors],
@@ -169,26 +127,18 @@ class EnrichmentRecord:
         return result
 
     def to_json(self) -> str:
-        """Convert to JSON string.
-
-        Returns:
-            JSON string representation.
-        """
         return json.dumps(self.to_dict(), ensure_ascii=False)
 
 
 @dataclass
 class EnrichmentBatch:
-    """A batch of enrichment records for a single DOI."""
     doi: str
     enrichments: List[EnrichmentRecord] = field(default_factory=list)
 
     def add(self, enrichment: EnrichmentRecord) -> None:
-        """Add an enrichment to the batch."""
         self.enrichments.append(enrichment)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary with DOI as key."""
         return {
             "doi": self.doi,
             "enrichments": [e.to_dict() for e in self.enrichments]

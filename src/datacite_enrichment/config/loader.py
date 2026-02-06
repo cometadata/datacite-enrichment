@@ -8,18 +8,7 @@ from .models import TransformerConfig
 
 
 def load_config(config_path: Path) -> TransformerConfig:
-    """Load and validate YAML configuration file.
-
-    Args:
-        config_path: Path to the YAML configuration file.
-
-    Returns:
-        Validated TransformerConfig object.
-
-    Raises:
-        FileNotFoundError: If config file doesn't exist.
-        ValueError: If configuration is invalid.
-    """
+    """Load and validate YAML configuration file."""
     if not config_path.exists():
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
 

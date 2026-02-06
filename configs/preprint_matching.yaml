@@ -9,7 +9,7 @@ enrichment:
       relationType: "IsDocumentedBy"
       resourceTypeGeneral: "Project"
     - relatedIdentifier: "https://huggingface.co/datasets/cometadata/arxiv-preprint-matching-results"
-      relatedIdentifierType: "DOI"
+      relatedIdentifierType: "URL"
       relationType: "IsDerivedFrom"
       resourceTypeGeneral: "Dataset"
 

@@ -17,15 +17,6 @@ def _match_inputs_with_configs(
     input_dir: Path,
     config_dir: Optional[Path]
 ) -> List[Tuple[Path, Path]]:
-    """Match input files with their configuration files.
-
-    Args:
-        input_dir: Directory containing input files.
-        config_dir: Directory containing config files.
-
-    Returns:
-        List of (input_path, config_path) tuples.
-    """
     results = []
 
     input_files = list(input_dir.glob("*.json"))
@@ -194,7 +185,6 @@ def batch(
     from ..main import _setup_logging
     _setup_logging(log_level, None)
 
-    # Find input files and match with configs
     input_configs = _match_inputs_with_configs(input_dir, config_dir)
 
     if not input_configs:

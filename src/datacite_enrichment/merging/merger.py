@@ -15,13 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 class MergeError(EnrichmentError):
-    """Error during merge operations."""
     pass
 
 
 @dataclass
 class MergeStats:
-    """Statistics from merge operation."""
     records_processed: int = 0
     records_modified: int = 0
     records_unmodified: int = 0
@@ -32,12 +30,10 @@ class MergeStats:
     error_log: List[Dict[str, Any]] = field(default_factory=list)
 
     def add_skip(self, reason: str) -> None:
-        """Record a skipped enrichment."""
         self.enrichments_skipped += 1
         self.skip_reasons[reason] = self.skip_reasons.get(reason, 0) + 1
 
     def add_error(self, doi: str, error_type: str, message: str, enrichment: Optional[Dict] = None) -> None:
-        """Record an error."""
         self.errors += 1
         self.error_log.append({
             "doi": doi,
@@ -47,7 +43,6 @@ class MergeStats:
         })
 
     def summary(self) -> str:
-        """Human-readable summary."""
         lines = [
             f"Records processed: {self.records_processed:,}",
             f"Records modified: {self.records_modified:,}",
@@ -63,7 +58,6 @@ class MergeStats:
         return "\n".join(lines)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         return {
             "records_processed": self.records_processed,
             "records_modified": self.records_modified,
@@ -76,14 +70,6 @@ class MergeStats:
 
 
 class Merger:
-    """Orchestrates merging of enrichments with records.
-
-    Supports:
-    - Multiple enrichment files
-    - Union mode (DOIs in any file) or intersection mode (DOIs in all files)
-    - SQLite-backed record lookups for scalability
-    - Full enrichment provenance preservation
-    """
 
     def __init__(
         self,
@@ -93,18 +79,6 @@ class Merger:
         primary_path: Optional[Union[str, Path]] = None,
         log_level: str = "INFO"
     ):
-        """Initialize the merger.
-
-        Args:
-            records_index: Pre-built SQLite records index.
-            enrichment_paths: List of enrichment JSONL file paths.
-            mode: Merge mode - "union", "intersection", or "primary".
-            primary_path: Path to primary file (required for "primary" mode).
-            log_level: Logging level.
-
-        Raises:
-            ValueError: If mode is invalid or primary mode used without primary_path.
-        """
         if mode not in ("union", "intersection", "primary"):
             raise ValueError(f"Invalid mode: {mode}. Must be 'union', 'intersection', or 'primary'")
 
@@ -121,11 +95,6 @@ class Merger:
         logging.basicConfig(level=getattr(logging, log_level))
 
     def build_enrichment_index(self) -> int:
-        """Build index from all enrichment files.
-
-        Returns:
-            Total number of enrichments loaded.
-        """
         self._enrichment_index = EnrichmentIndex()
         total = 0
 
@@ -153,17 +122,7 @@ class Merger:
         output_path: Union[str, Path],
         include_unenriched: bool = False
     ) -> MergeStats:
-        """Merge enrichments with records.
-
-        Args:
-            output_path: Path for output JSONL file.
-            include_unenriched: If True, include records with no enrichments.
-                Note: This option is ignored when using SQLite index since
-                we only iterate over DOIs with enrichments.
-
-        Returns:
-            MergeStats with operation statistics.
-        """
+        """include_unenriched is ignored with SQLite index (only DOIs with enrichments are iterated)."""
         output_path = Path(output_path)
         self._stats = MergeStats()
 
@@ -175,21 +134,18 @@ class Merger:
 
         with open(output_path, "w", encoding="utf-8") as out_file:
             for doi in target_dois:
-                # Look up record from SQLite index
                 minimal_record = self.records_index.get_record(doi)
 
                 if minimal_record is None:
                     self._stats.add_skip("record_not_found")
                     continue
 
-                # Build record dict for merging
                 record = {
                     "doi": minimal_record.doi,
                     "creators": minimal_record.creators,
                     "relatedIdentifiers": minimal_record.related_identifiers,
                 }
 
-                # Get enrichments and merge
                 enrichments = self._enrichment_index.get_enrichments(doi)
                 merged_record, enrichment_metadata = self._merge_record(record, enrichments)
                 merged_record["enrichments"] = enrichment_metadata
@@ -212,16 +168,7 @@ class Merger:
         record: Dict[str, Any],
         enrichments: List[ParsedEnrichment]
     ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-        """Apply enrichments to a single record.
-
-        Args:
-            record: Record to modify.
-            enrichments: List of enrichments to apply.
-
-        Returns:
-            Tuple of (merged_record, enrichment_metadata_list).
-        """
-        # Make a deep copy to avoid modifying original
+        # Deep copy to avoid modifying original
         merged = json.loads(json.dumps(record))
         applied_metadata: List[Dict[str, Any]] = []
         doi = record.get("doi", "")
@@ -254,11 +201,6 @@ class Merger:
         return merged, applied_metadata
 
     def write_error_log(self, path: Union[str, Path]) -> None:
-        """Write error log to file.
-
-        Args:
-            path: Path for error log JSONL file.
-        """
         path = Path(path)
         with open(path, "w", encoding="utf-8") as f:
             for error in self._stats.error_log:
@@ -267,7 +209,6 @@ class Merger:
 
     @property
     def stats(self) -> MergeStats:
-        """Get current merge statistics."""
         return self._stats
 
 
@@ -281,21 +222,6 @@ def merge_enrichments(
     error_log_path: Optional[Union[str, Path]] = None,
     log_level: str = "INFO"
 ) -> MergeStats:
-    """Convenience function to merge enrichments with records.
-
-    Args:
-        records_index: Pre-built SQLite records index.
-        enrichment_paths: List of enrichment JSONL file paths.
-        output_path: Path for output JSONL file.
-        mode: Merge mode - "union", "intersection", or "primary".
-        primary_path: Path to primary file (required for "primary" mode).
-        include_unenriched: If True, include records with no enrichments.
-        error_log_path: Optional path for error log.
-        log_level: Logging level.
-
-    Returns:
-        MergeStats with operation statistics.
-    """
     merger = Merger(
         records_index=records_index,
         enrichment_paths=enrichment_paths,

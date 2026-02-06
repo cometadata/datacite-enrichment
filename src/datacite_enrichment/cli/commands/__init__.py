@@ -1,4 +1,3 @@
-# src/datacite_enrichment/cli/commands/__init__.py
 """CLI command modules."""
 
 from .build_index import build_index

@@ -16,23 +16,13 @@ def find_matching_child(
     field: str,
     creators_matcher: Optional[CreatorMatcher] = None
 ) -> Optional[int]:
-    """Find index of matching item in array.
+    """Find index of matching item in array using field-specific logic.
 
-    Uses field-specific matching logic:
     - creators: match on familyName + givenName or name (with fuzzy matching)
     - relatedIdentifiers: match on relatedIdentifier + relationType
     - fundingReferences: match on funderIdentifier or funderName
     - contributors: match on name + contributorType
     - other: exact match on all keys
-
-    Args:
-        array: Array of items to search.
-        target: Target item to match.
-        field: Field name to determine matching strategy.
-        creators_matcher: Optional pre-built CreatorMatcher for creator matching.
-
-    Returns:
-        Index of matching item, or None if not found.
     """
     if not array or not target:
         return None
@@ -54,16 +44,6 @@ def _find_matching_creator(
     target: Dict[str, Any],
     creators_matcher: Optional[CreatorMatcher] = None
 ) -> Optional[int]:
-    """Find matching creator in array.
-
-    Args:
-        array: List of creators.
-        target: Creator to find.
-        creators_matcher: Optional pre-built CreatorMatcher.
-
-    Returns:
-        Index of matching creator, or None.
-    """
     target_name = target.get("name", "")
     target_given = target.get("givenName", "")
     target_family = target.get("familyName", "")
@@ -86,18 +66,7 @@ def _find_matching_related_identifier(
     target: Dict[str, Any],
     ignore_relation_type: bool = False
 ) -> Optional[int]:
-    """Find matching related identifier in array.
-
-    Matches on normalized relatedIdentifier and optionally relationType.
-
-    Args:
-        array: List of related identifiers.
-        target: Related identifier to find.
-        ignore_relation_type: If True, match only on relatedIdentifier (ignoring relationType).
-
-    Returns:
-        Index of matching item, or None.
-    """
+    """Match on normalized relatedIdentifier and optionally relationType."""
     target_id = normalize_doi(target.get("relatedIdentifier", ""))
     target_type = target.get("relationType", "")
 
@@ -119,17 +88,7 @@ def _find_matching_funding_reference(
     array: List[Dict[str, Any]],
     target: Dict[str, Any]
 ) -> Optional[int]:
-    """Find matching funding reference in array.
-
-    Matches on funderIdentifier or funderName + awardNumber.
-
-    Args:
-        array: List of funding references.
-        target: Funding reference to find.
-
-    Returns:
-        Index of matching item, or None.
-    """
+    """Match on funderIdentifier or funderName + awardNumber."""
     target_funder_id = target.get("funderIdentifier", "")
     target_funder_name = target.get("funderName", "")
     target_award = target.get("awardNumber", "")
@@ -155,17 +114,7 @@ def _find_matching_contributor(
     array: List[Dict[str, Any]],
     target: Dict[str, Any]
 ) -> Optional[int]:
-    """Find matching contributor in array.
-
-    Matches on name and contributorType.
-
-    Args:
-        array: List of contributors.
-        target: Contributor to find.
-
-    Returns:
-        Index of matching item, or None.
-    """
+    """Match on name and contributorType."""
     target_name = target.get("name", "").lower()
     target_type = target.get("contributorType", "")
 
@@ -183,17 +132,7 @@ def _find_matching_generic(
     array: List[Dict[str, Any]],
     target: Dict[str, Any]
 ) -> Optional[int]:
-    """Find matching item using generic key comparison.
-
-    Matches if target is a subset of an item in the array.
-
-    Args:
-        array: List of items.
-        target: Item to find.
-
-    Returns:
-        Index of matching item, or None.
-    """
+    """Match if target is a subset of an item in the array."""
     for i, item in enumerate(array):
         if _is_subset_match(target, item):
             return i
@@ -201,15 +140,6 @@ def _find_matching_generic(
 
 
 def _is_subset_match(target: Dict[str, Any], item: Dict[str, Any]) -> bool:
-    """Check if target values are a subset of item values.
-
-    Args:
-        target: Target dictionary.
-        item: Item to compare against.
-
-    Returns:
-        True if all target key-values exist in item.
-    """
     for key, value in target.items():
         if key not in item:
             return False
@@ -219,7 +149,6 @@ def _is_subset_match(target: Dict[str, Any], item: Dict[str, Any]) -> bool:
 
 
 class MergeActionHandler:
-    """Handles application of enrichments to records."""
 
     @staticmethod
     def apply_insert_child(
@@ -227,19 +156,7 @@ class MergeActionHandler:
         field: str,
         enriched_value: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], bool, str]:
-        """Append enriched_value to array field.
-
-        For relatedIdentifiers URLs, handles deduplication by preferring
-        "References" relationType (software repo URLs) over other types.
-
-        Args:
-            record: Record to modify.
-            field: Array field to insert into.
-            enriched_value: Value to insert.
-
-        Returns:
-            Tuple of (modified_record, was_modified, reason).
-        """
+        """For relatedIdentifiers, deduplicates by preferring "References" relationType."""
         attributes = record.get("attributes", {})
         array = attributes.get(field, [])
 
@@ -287,17 +204,6 @@ class MergeActionHandler:
         original_value: Dict[str, Any],
         enriched_value: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], bool, str]:
-        """Find matching item in array and update it.
-
-        Args:
-            record: Record to modify.
-            field: Array field to update within.
-            original_value: Original item to find.
-            enriched_value: Updated item to replace with.
-
-        Returns:
-            Tuple of (modified_record, was_modified, reason).
-        """
         attributes = record.get("attributes", {})
         array = attributes.get(field, [])
 
@@ -326,16 +232,6 @@ class MergeActionHandler:
         field: str,
         enriched_value: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], bool, str]:
-        """Replace entire field with enriched_value.
-
-        Args:
-            record: Record to modify.
-            field: Field to replace.
-            enriched_value: New value for field.
-
-        Returns:
-            Tuple of (modified_record, was_modified, reason).
-        """
         attributes = record.get("attributes", {})
         attributes[field] = enriched_value
         record["attributes"] = attributes
@@ -348,16 +244,6 @@ class MergeActionHandler:
         field: str,
         original_value: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], bool, str]:
-        """Remove matching item from array field.
-
-        Args:
-            record: Record to modify.
-            field: Array field to delete from.
-            original_value: Item to delete.
-
-        Returns:
-            Tuple of (modified_record, was_modified, reason).
-        """
         attributes = record.get("attributes", {})
         array = attributes.get(field, [])
 
@@ -385,15 +271,6 @@ class MergeActionHandler:
         record: Dict[str, Any],
         enrichment: ParsedEnrichment
     ) -> Tuple[Dict[str, Any], bool, str]:
-        """Route to appropriate action handler.
-
-        Args:
-            record: Record to modify.
-            enrichment: Enrichment to apply.
-
-        Returns:
-            Tuple of (modified_record, was_modified, reason).
-        """
         action = enrichment.action
         field = enrichment.field
         original_value = enrichment.original_value or {}

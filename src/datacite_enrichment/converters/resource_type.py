@@ -30,7 +30,6 @@ class ResourceTypeTransformer(BaseTransformer):
         super().__init__(config, records_index, logger)
 
     def transform(self, input_record: Dict[str, Any]) -> TransformResult:
-        """Transform resource type reclassification record to enrichment."""
         doi = self.derive_doi(input_record)
         if not doi:
             return TransformResult.skip("no_doi")
@@ -44,7 +43,6 @@ class ResourceTypeTransformer(BaseTransformer):
 
         current_type = input_record.get("resourceTypeGeneral")
 
-        # Skip if already the same
         if current_type == inferred_type:
             return TransformResult.skip("no_change")
 

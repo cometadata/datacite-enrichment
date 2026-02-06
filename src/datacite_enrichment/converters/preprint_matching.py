@@ -27,22 +27,10 @@ class PreprintMatchingTransformer(BaseTransformer):
         records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
-        """Initialize the preprint matching transformer.
-
-        Args:
-            config: Transformer configuration.
-            records_index: Index of existing DataCite records.
-            logger: Optional logger instance.
-        """
         super().__init__(config, records_index, logger)
         self.confidence_threshold = self._get_confidence_threshold()
 
     def _get_confidence_threshold(self) -> float:
-        """Extract confidence threshold from config filters.
-
-        Returns:
-            Confidence threshold value (default 0.0).
-        """
         for mapping in self.config.mapping:
             for filter_conf in mapping.filters:
                 if hasattr(filter_conf, 'type') and filter_conf.type == "confidence_threshold":
@@ -52,15 +40,6 @@ class PreprintMatchingTransformer(BaseTransformer):
         return 0.0
 
     def transform(self, input_record: Dict[str, Any]) -> TransformResult:
-        """Transform preprint matching record to enrichment.
-
-        Args:
-            input_record: Preprint matching record with input_doi,
-                matched_doi, and confidence fields.
-
-        Returns:
-            TransformResult with insert_child enrichment for relatedIdentifiers.
-        """
         doi = self.derive_doi(input_record)
         if not doi:
             return TransformResult.skip("no_doi")

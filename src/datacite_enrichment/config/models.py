@@ -9,14 +9,12 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class NameIdentifierConfig:
-    """Configuration for a name identifier."""
     name_identifier: str
     name_identifier_scheme: str
     scheme_uri: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "NameIdentifierConfig":
-        """Create from dictionary (supports camelCase keys from YAML)."""
         return cls(
             name_identifier=data.get("nameIdentifier", data.get("name_identifier", "")),
             name_identifier_scheme=data.get("nameIdentifierScheme", data.get("name_identifier_scheme", "")),
@@ -26,7 +24,6 @@ class NameIdentifierConfig:
 
 @dataclass
 class AffiliationConfig:
-    """Configuration for an affiliation."""
     name: str
     affiliation_identifier: Optional[str] = None
     affiliation_identifier_scheme: Optional[str] = None
@@ -34,7 +31,6 @@ class AffiliationConfig:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AffiliationConfig":
-        """Create from dictionary (supports camelCase keys from YAML)."""
         return cls(
             name=data.get("name", ""),
             affiliation_identifier=data.get("affiliationIdentifier", data.get("affiliation_identifier")),
@@ -45,7 +41,6 @@ class AffiliationConfig:
 
 @dataclass
 class SourceConfig:
-    """Configuration for an enrichment source (contributor structure)."""
     name: str
     contributor_type: str = "Producer"
     name_type: Optional[str] = None
@@ -56,7 +51,6 @@ class SourceConfig:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "SourceConfig":
-        """Create from dictionary (supports camelCase keys from YAML)."""
         name_identifiers = []
         for ni in data.get("nameIdentifiers", data.get("name_identifiers", [])):
             name_identifiers.append(NameIdentifierConfig.from_dict(ni))
@@ -78,18 +72,15 @@ class SourceConfig:
 
 @dataclass
 class ResourceConfig:
-    """Configuration for a resource (relatedIdentifier structure)."""
     related_identifier: str
     related_identifier_type: str
     relation_type: str
     resource_type_general: Optional[str] = None
     related_metadata_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
-    # Note: scheme_type removed - not in enrichment_input_schema.json
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "ResourceConfig":
-        """Create from dictionary (supports camelCase keys from YAML)."""
         return cls(
             related_identifier=data.get("relatedIdentifier", data.get("related_identifier", "")),
             related_identifier_type=data.get("relatedIdentifierType", data.get("related_identifier_type", "")),
@@ -100,25 +91,21 @@ class ResourceConfig:
         )
 
 
-# Backwards compatibility alias
 ProcessResourceConfig = ResourceConfig
 
 
 @dataclass
 class EnrichmentConfig:
-    """Configuration for enrichment sources and resources."""
     sources: List[SourceConfig]
     resources: List[ResourceConfig]
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "EnrichmentConfig":
-        """Create from dictionary."""
         sources = []
         for src in data.get("sources", []):
             sources.append(SourceConfig.from_dict(src))
 
         resources = []
-        # Support both old 'processResources' and new 'resources' key
         resources_data = data.get("resources", data.get("processResources", []))
         for r in resources_data:
             resources.append(ResourceConfig.from_dict(r))
@@ -128,7 +115,6 @@ class EnrichmentConfig:
         if not resources:
             raise ValueError("At least one resource is required in enrichment config")
 
-        # Warn if required resource types are missing
         has_project = any(
             r.relation_type == "IsDocumentedBy" and r.resource_type_general == "Project"
             for r in resources
@@ -152,7 +138,6 @@ class EnrichmentConfig:
 
 @dataclass
 class DOIDerivation:
-    """Configuration for how to derive target DOI from input record."""
     type: Literal["direct", "transform"]
     source_field: Optional[str] = None
     pattern: Optional[str] = None
@@ -170,21 +155,18 @@ class DOIDerivation:
 
 @dataclass
 class InputConfig:
-    """Configuration for input file format."""
     format: Literal["json_array", "jsonl"] = "json_array"
     target_doi_field: Optional[str] = None
 
 
 @dataclass
 class OutputConfig:
-    """Configuration for enrichment output."""
     field: str
     action: Literal["update", "updateChild", "insert", "deleteChild"]
 
 
 @dataclass
 class FilterConfig:
-    """Configuration for filtering input records."""
     type: str
     field: str
     min_value: Optional[float] = None
@@ -194,7 +176,6 @@ class FilterConfig:
 
 @dataclass
 class MappingConfig:
-    """Configuration for field mapping."""
     source_field: str
     target: Optional[Dict[str, Any]] = None
     type: str = "simple"  # simple, nested_array
@@ -203,14 +184,12 @@ class MappingConfig:
     filters: List[FilterConfig] = field(default_factory=list)
 
     def __post_init__(self):
-        # Convert filter dicts to FilterConfig objects
         if self.filters and isinstance(self.filters[0], dict):
             self.filters = [FilterConfig(**f) for f in self.filters]
 
 
 @dataclass
 class NameMatchingConfig:
-    """Configuration for fuzzy name matching behavior."""
     strategy: Literal["exact", "fuzzy", "initial_only"] = "fuzzy"
     fuzzy_threshold: float = 0.80
     initial_matching: bool = True
@@ -222,7 +201,6 @@ class NameMatchingConfig:
 
 @dataclass
 class CreatorMatchingConfig:
-    """Configuration for creator name matching."""
     strategy: Literal["name_only", "position_name"] = "name_only"
     normalization: List[str] = field(default_factory=lambda: [
         "lowercase", "strip_accents", "remove_punctuation", "sort_tokens"
@@ -230,14 +208,12 @@ class CreatorMatchingConfig:
     name_matching: Optional[NameMatchingConfig] = None
 
     def __post_init__(self):
-        # Convert dict to NameMatchingConfig if needed
         if isinstance(self.name_matching, dict):
             self.name_matching = NameMatchingConfig(**self.name_matching)
 
 
 @dataclass
 class TransformerConfig:
-    """Complete configuration for a transformer."""
     enrichment: EnrichmentConfig
     input: InputConfig
     doi_derivation: DOIDerivation
@@ -248,7 +224,6 @@ class TransformerConfig:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "TransformerConfig":
-        """Create TransformerConfig from a dictionary."""
         enrichment = EnrichmentConfig.from_dict(data["enrichment"])
         input_config = InputConfig(**data.get("input", {}))
         doi_derivation = DOIDerivation(**data["doi_derivation"])

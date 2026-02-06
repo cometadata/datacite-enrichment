@@ -15,30 +15,18 @@ logger = logging.getLogger(__name__)
 
 
 class RecordsSQLiteIndex:
-    """SQLite-backed index for looking up DataCite records by DOI.
-
-    Provides same interface as RecordsIndex but stores data in SQLite
-    for scalability with 10M+ records.
-    """
 
     def __init__(self, db_path: Union[str, Path]):
-        """Initialize connection to SQLite database.
-
-        Args:
-            db_path: Path to SQLite database file.
-        """
         self.db_path = Path(db_path)
         self._conn: Optional[sqlite3.Connection] = None
         self._connect()
 
     def _connect(self) -> None:
-        """Establish database connection."""
         self._conn = sqlite3.connect(str(self.db_path))
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
 
     def _create_tables(self) -> None:
-        """Create database schema."""
         self._conn.execute("""
             CREATE TABLE IF NOT EXISTS records (
                 doi TEXT PRIMARY KEY,
@@ -54,14 +42,12 @@ class RecordsSQLiteIndex:
         creators: List[Dict[str, Any]],
         related_identifiers: List[Dict[str, Any]],
     ) -> None:
-        """Insert or replace a record."""
         self._conn.execute(
             "INSERT OR REPLACE INTO records (doi, creators, related_identifiers) VALUES (?, ?, ?)",
             (normalize_doi(doi), json.dumps(creators), json.dumps(related_identifiers))
         )
 
     def has_doi(self, doi: str) -> bool:
-        """Check if DOI exists in the index."""
         cursor = self._conn.execute(
             "SELECT 1 FROM records WHERE doi = ?",
             (normalize_doi(doi),)
@@ -69,7 +55,6 @@ class RecordsSQLiteIndex:
         return cursor.fetchone() is not None
 
     def get_record(self, doi: str) -> Optional[MinimalRecord]:
-        """Get minimal record by DOI."""
         cursor = self._conn.execute(
             "SELECT doi, creators, related_identifiers FROM records WHERE doi = ?",
             (normalize_doi(doi),)
@@ -84,26 +69,10 @@ class RecordsSQLiteIndex:
         return None
 
     def get_creators(self, doi: str) -> List[Dict[str, Any]]:
-        """Get creators for a DOI.
-
-        Args:
-            doi: DOI to look up.
-
-        Returns:
-            List of creator objects, empty if DOI not found.
-        """
         record = self.get_record(doi)
         return record.creators if record else []
 
     def get_related_identifiers(self, doi: str) -> List[Dict[str, Any]]:
-        """Get related identifiers for a DOI.
-
-        Args:
-            doi: DOI to look up.
-
-        Returns:
-            List of related identifier objects, empty if DOI not found.
-        """
         record = self.get_record(doi)
         return record.related_identifiers if record else []
 
@@ -113,16 +82,6 @@ class RecordsSQLiteIndex:
         related_id: str,
         relation_type: Optional[str] = None
     ) -> bool:
-        """Check if a related identifier already exists.
-
-        Args:
-            doi: DOI of the record to check.
-            related_id: Related identifier value to look for.
-            relation_type: Optional relation type to match.
-
-        Returns:
-            True if the related identifier exists.
-        """
         related_ids = self.get_related_identifiers(doi)
         related_id_normalized = normalize_doi(related_id)
 
@@ -141,16 +100,6 @@ class RecordsSQLiteIndex:
         relation_type: str,
         identifier_type: Optional[str] = None
     ) -> bool:
-        """Check if record has ANY related identifier with the given relation type.
-
-        Args:
-            doi: DOI of the record to check.
-            relation_type: Relation type to look for.
-            identifier_type: Optional identifier type to match.
-
-        Returns:
-            True if any related identifier matches the criteria.
-        """
         related_ids = self.get_related_identifiers(doi)
 
         for rel in related_ids:
@@ -163,13 +112,11 @@ class RecordsSQLiteIndex:
 
     @property
     def doi_count(self) -> int:
-        """Number of DOIs in the index."""
         cursor = self._conn.execute("SELECT COUNT(*) FROM records")
         return cursor.fetchone()[0]
 
     @property
     def is_built(self) -> bool:
-        """Whether the index has been built (table exists with data)."""
         try:
             cursor = self._conn.execute("SELECT COUNT(*) FROM records")
             return cursor.fetchone()[0] > 0
@@ -177,7 +124,6 @@ class RecordsSQLiteIndex:
             return False
 
     def close(self) -> None:
-        """Close database connection."""
         if self._conn:
             self._conn.close()
             self._conn = None
@@ -196,23 +142,6 @@ class RecordsSQLiteIndex:
         batch_size: int = 10000,
         force: bool = False,
     ) -> "RecordsSQLiteIndex":
-        """Build SQLite index from file or directory.
-
-        Auto-detects whether input is a single file or directory.
-
-        Args:
-            input_path: Path to JSONL file or directory of JSONL files.
-            db_path: Path for output SQLite database.
-            batch_size: Records per commit batch.
-            force: If True, overwrite existing database.
-
-        Returns:
-            RecordsSQLiteIndex instance connected to the built database.
-
-        Raises:
-            FileExistsError: If database exists and force=False.
-            FileNotFoundError: If input path doesn't exist.
-        """
         input_path = Path(input_path)
         db_path = Path(db_path)
 
@@ -236,22 +165,11 @@ class RecordsSQLiteIndex:
         db_path: Union[str, Path],
         batch_size: int = 10000,
     ) -> "RecordsSQLiteIndex":
-        """Build SQLite index from a JSONL file.
-
-        Args:
-            input_path: Path to JSONL file (can be .jsonl or .jsonl.gz).
-            db_path: Path for output SQLite database.
-            batch_size: Records per commit batch.
-
-        Returns:
-            RecordsSQLiteIndex instance connected to the built database.
-        """
         from .streaming import stream_jsonl
 
         input_path = Path(input_path)
         db_path = Path(db_path)
 
-        # Remove existing database
         if db_path.exists():
             db_path.unlink()
 
@@ -287,32 +205,17 @@ class RecordsSQLiteIndex:
         db_path: Union[str, Path],
         batch_size: int = 10000,
     ) -> "RecordsSQLiteIndex":
-        """Build SQLite index from directory of JSONL files.
-
-        Recursively finds all .jsonl and .jsonl.gz files in the directory
-        and indexes them.
-
-        Args:
-            input_dir: Directory containing JSONL files.
-            db_path: Path for output SQLite database.
-            batch_size: Records per commit batch.
-
-        Returns:
-            RecordsSQLiteIndex instance connected to the built database.
-        """
         from .streaming import stream_jsonl
 
         input_dir = Path(input_dir)
         db_path = Path(db_path)
 
-        # Remove existing database
         if db_path.exists():
             db_path.unlink()
 
         index = cls(db_path)
         index._create_tables()
 
-        # Find all JSONL files recursively
         jsonl_files = sorted(input_dir.rglob("*.jsonl"))
         jsonl_gz_files = sorted(input_dir.rglob("*.jsonl.gz"))
         all_files = jsonl_files + jsonl_gz_files
@@ -354,20 +257,9 @@ class RecordsSQLiteIndex:
 
     @staticmethod
     def _extract_record_data(record: Dict[str, Any]) -> tuple:
-        """Extract DOI, creators, and related identifiers from record.
-
-        Handles both flat format and JSON:API format.
-
-        Args:
-            record: Record dictionary.
-
-        Returns:
-            Tuple of (doi, creators, related_identifiers).
-        """
-        # Handle JSON:API format (id + attributes)
+        """Handles both flat format and JSON:API format."""
         if "attributes" in record:
             attrs = record["attributes"]
-            # DOI can be in record['id'] or attrs['doi']
             doi = record.get("id") or attrs.get("doi", "")
         else:
             attrs = record

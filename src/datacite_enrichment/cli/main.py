@@ -32,7 +32,6 @@ cli.add_command(inspect_records)
 
 
 def _setup_logging(level: str, log_file: Optional[Path]) -> None:
-    """Configure logging for the CLI."""
     handlers = []
 
     if log_file:

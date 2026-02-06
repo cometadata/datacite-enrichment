@@ -10,7 +10,6 @@ from .record import (
 )
 from .builder import EnrichmentBuilder
 
-# Backward compatibility alias
 ProcessResource = Resource
 
 __all__ = [
@@ -18,7 +17,7 @@ __all__ = [
     "Affiliation",
     "Source",
     "Resource",
-    "ProcessResource",  # Deprecated: use Resource instead
+    "ProcessResource",
     "EnrichmentRecord",
     "EnrichmentBatch",
     "EnrichmentBuilder",
