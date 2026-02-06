@@ -4,12 +4,7 @@ Convert and merge enrichment data into DataCite metadata records.
 
 ## Overview
 
-This tool takes enrichment data from various sources (preprint matching, author affiliations, software URLs, etc.) and merges it into DataCite metadata records. It handles:
-
-- Converting source-specific formats to a standard enrichment schema
-- Matching enrichments to records by DOI
-- Merging multiple enrichment sources with configurable strategies
-- Tracking provenance metadata for all enrichments
+This tool takes enrichment data from various COMET enrichment projects, produces enrichment files, and merges them into DataCite metadata records.
 
 ## Installation
 
