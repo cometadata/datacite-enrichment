@@ -4,12 +4,7 @@ Convert and merge enrichment data into DataCite metadata records.
 
 ## Overview
 
-This tool takes enrichment data from various sources (preprint matching, author affiliations, software URLs, etc.) and merges it into DataCite metadata records. It handles:
-
-- Converting source-specific formats to a standard enrichment schema
-- Matching enrichments to records by DOI
-- Merging multiple enrichment sources with configurable strategies
-- Tracking provenance metadata for all enrichments
+This tool takes enrichment data from various COMET enrichment projects, produces enrichment files, and merges them into DataCite metadata records.
 
 ## Installation
 
@@ -24,18 +19,36 @@ uv pip install -e .
 
 ## Usage
 
+### Build Index
+
+Before converting or merging, build a SQLite index from your DataCite records for fast lookups:
+
+```bash
+datacite-enrich build-index records.jsonl.gz -o records.db
+```
+
+From a directory of JSONL files:
+```bash
+datacite-enrich build-index /path/to/records/ -o records.db
+```
+
+**Options:**
+- `-o, --output PATH` - Output SQLite database path (required)
+- `-f, --force` - Overwrite existing database
+- `-b, --batch-size N` - Records per commit batch (default: 10000)
+
 ### Convert Enrichments
 
 Convert source data to the standard enrichment format:
 
 ```bash
 datacite-enrich convert preprint_matches.json configs/preprint_matching.yaml \
-  -r records.jsonl.gz \
+  -i records.db \
   -o enrichments.jsonl
 ```
 
 **Options:**
-- `-r, --records PATH` - Path to records.jsonl.gz (required)
+- `-i, --index PATH` - Path to SQLite index database (required)
 - `-o, --output PATH` - Output file (default: `<input>_enrichments.jsonl`)
 - `-s, --skip-log PATH` - Log skipped records (default: `<input>_skipped.jsonl`)
 - `--capture-input` - Include full input in skip log for debugging
@@ -45,13 +58,13 @@ datacite-enrich convert preprint_matches.json configs/preprint_matching.yaml \
 Merge one or more enrichment files with DataCite records:
 
 ```bash
-datacite-enrich merge enrichments.jsonl -r records.jsonl.gz -o merged.jsonl
+datacite-enrich merge enrichments.jsonl -i records.db -o merged.jsonl
 ```
 
 Multiple enrichment files:
 ```bash
 datacite-enrich merge preprint.jsonl affiliations.jsonl software.jsonl \
-  -r records.jsonl.gz \
+  -i records.db \
   -o merged.jsonl \
   --mode union
 ```
@@ -64,25 +77,32 @@ datacite-enrich merge preprint.jsonl affiliations.jsonl software.jsonl \
 ```bash
 # Primary mode example
 datacite-enrich merge affiliations.jsonl preprints.jsonl \
-  -r records.jsonl.gz \
+  -i records.db \
   --mode primary \
   --primary affiliations.jsonl
 ```
 
 **Options:**
-- `-r, --records PATH` - Path to records.jsonl.gz (required)
+- `-i, --index PATH` - Path to SQLite index database (required)
 - `-o, --output PATH` - Output file (default: `merged_records.jsonl`)
 - `-m, --mode` - Merge strategy: union, intersection, primary
 - `-p, --primary PATH` - Primary file for primary mode
 - `--include-unenriched` - Include records with no enrichments
+- `-e, --error-log PATH` - Error log file path
 
 ### Batch Processing
 
-Process multiple enrichment files with their configs:
+Process multiple enrichment files with auto-matched configs:
 
 ```bash
-datacite-enrich batch configs/ -r records.jsonl.gz -o output/
+datacite-enrich batch ./enrichments/ -i records.db -c ./configs/ -o ./output/
 ```
+
+**Options:**
+- `-i, --index PATH` - Path to SQLite index database (required)
+- `-o, --output-dir PATH` - Output directory (default: current directory)
+- `-c, --config-dir PATH` - Directory containing config files (auto-matches by name)
+- `--combined/--separate` - Output to single file or separate files per type
 
 ### Utility Commands
 
@@ -101,23 +121,47 @@ Enrichment configurations are YAML files that define how to transform source dat
 ```yaml
 # configs/preprint_matching.yaml
 enrichment:
-  source: "Preprint Matching Service"
-  process: "DOI-to-DOI matching"
+  sources:
+    - name: "COMET"
+      nameType: "Organizational"
+      contributorType: "Producer"
+  resources:
+    - relatedIdentifier: "10.82461/m8a8-m211"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
 
 input:
-  doi_field: "dataset_doi"
-  value_field: "preprint_doi"
+  format: "json_array"
+  target_doi_field: "input_doi"
+
+doi_derivation:
+  type: "direct"
+  source_field: "input_doi"
 
 output:
   field: "relatedIdentifiers"
-  action: "insert_child"
-  template:
-    relatedIdentifier: "{{ value }}"
-    relatedIdentifierType: "DOI"
-    relationType: "IsVersionOf"
+  action: "insert"
+
+mapping:
+  - source_field: "matched_doi"
+    target:
+      relatedIdentifier: "{value}"
+      relatedIdentifierType: "DOI"
+      relationType: "IsVersionOf"
+    filters:
+      - type: "confidence_threshold"
+        field: "confidence"
+        min_value: 0.85
+
+duplicate_detection:
+  enabled: true
+  match_fields:
+    - "relatedIdentifier"
+    - "relationType"
 ```
 
-See `configs/` for example configurations.
+See `configs/` for more examples.
 
 ## Enrichment Format
 
@@ -126,40 +170,44 @@ Standard enrichment record structure:
 ```json
 {
   "doi": "10.1234/example",
-  "action": "insert_child",
+  "contributors": [{
+    "name": "COMET",
+    "contributorType": "Producer",
+    "nameType": "Organizational"
+  }],
+  "resources": [{
+    "relatedIdentifier": "10.82461/m8a8-m211",
+    "relatedIdentifierType": "DOI",
+    "relationType": "IsDocumentedBy",
+    "resourceTypeGeneral": "Project"
+  }],
+  "action": "insert",
   "field": "relatedIdentifiers",
-  "originalValue": null,
   "enrichedValue": {
     "relatedIdentifier": "10.5678/preprint",
     "relatedIdentifierType": "DOI",
     "relationType": "IsVersionOf"
-  },
-  "sources": [{
-    "name": "Preprint Matching Service",
-    "contributorType": "Producer"
-  }],
-  "created": "2024-01-01T00:00:00Z",
-  "updated": "2024-01-01T00:00:00Z"
+  }
 }
 ```
 
 ## Pipeline Example
 
 ```bash
-# 1. Extract software URLs (using extract-software-repos)
-extract-software-repos extract-software records.jsonl.gz -o software.jsonl
+# 1. Build index from DataCite records
+datacite-enrich build-index records.jsonl.gz -o records.db
 
 # 2. Convert preprint matches
 datacite-enrich convert preprints.json configs/preprint_matching.yaml \
-  -r records.jsonl.gz -o preprints_enriched.jsonl
+  -i records.db -o preprints_enriched.jsonl
 
 # 3. Convert author affiliations
 datacite-enrich convert affiliations.json configs/author_affiliations.yaml \
-  -r records.jsonl.gz -o affiliations_enriched.jsonl
+  -i records.db -o affiliations_enriched.jsonl
 
 # 4. Merge all enrichments
-datacite-enrich merge software.jsonl preprints_enriched.jsonl affiliations_enriched.jsonl \
-  -r records.jsonl.gz \
+datacite-enrich merge preprints_enriched.jsonl affiliations_enriched.jsonl \
+  -i records.db \
   -o final_merged.jsonl \
   --mode union
 ```

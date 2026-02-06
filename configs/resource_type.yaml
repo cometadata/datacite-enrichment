@@ -1,0 +1,32 @@
+enrichment:
+  sources:
+    - name: "COMET"
+      nameType: "Organizational"
+      contributorType: "Producer"
+  resources:
+    - relatedIdentifier: "10.82461/bpzr-jd55"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/datacite-procedural-resource-type-general-reclassifications"
+      relatedIdentifierType: "URL"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
+
+input:
+  format: "json_array"
+  target_doi_field: "doi"
+
+doi_derivation:
+  type: "direct"
+  source_field: "doi"
+
+output:
+  field: "types"
+  action: "update"
+
+mapping:
+  - source_field: "inferredResourceTypeGeneral"
+    target:
+      types:
+        resourceTypeGeneral: "{value}"

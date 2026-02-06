@@ -3,17 +3,20 @@ from .record import (
     NameIdentifier,
     Affiliation,
     Source,
-    ProcessResource,
+    Resource,
     EnrichmentRecord,
     EnrichmentBatch,
     _iso_timestamp,
 )
 from .builder import EnrichmentBuilder
 
+ProcessResource = Resource
+
 __all__ = [
     "NameIdentifier",
     "Affiliation",
     "Source",
+    "Resource",
     "ProcessResource",
     "EnrichmentRecord",
     "EnrichmentBatch",

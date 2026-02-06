@@ -7,65 +7,46 @@ from typing import Any, Dict, List, Literal, Optional
 
 
 def _iso_timestamp() -> str:
-    """Get current UTC timestamp in ISO format.
-
-    Returns:
-        ISO 8601 formatted timestamp string.
-    """
+    """Get current UTC timestamp in ISO format."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
 class NameIdentifier:
-    """A name identifier for a person or organization.
-
-    Follows DataCite schema nameIdentifier structure.
-    """
     name_identifier: str
     name_identifier_scheme: str
     scheme_uri: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "nameIdentifier": self.name_identifier,
             "nameIdentifierScheme": self.name_identifier_scheme,
         }
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
+            result["schemeUri"] = self.scheme_uri
         return result
 
 
 @dataclass
 class Affiliation:
-    """An affiliation for a person.
-
-    Follows DataCite schema affiliation structure.
-    """
     name: str
     affiliation_identifier: Optional[str] = None
     affiliation_identifier_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {"name": self.name}
         if self.affiliation_identifier:
             result["affiliationIdentifier"] = self.affiliation_identifier
         if self.affiliation_identifier_scheme:
             result["affiliationIdentifierScheme"] = self.affiliation_identifier_scheme
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
+            result["schemeUri"] = self.scheme_uri
         return result
 
 
 @dataclass
 class Source:
-    """A source contributor for an enrichment.
-
-    Follows DataCite schema contributor structure to credit both
-    individual and organizational contributors.
-    """
     name: str
     contributor_type: str = "Producer"
     name_type: Optional[str] = None  # "Personal" or "Organizational"
@@ -75,7 +56,6 @@ class Source:
     affiliation: List[Affiliation] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "name": self.name,
             "contributorType": self.contributor_type,
@@ -94,22 +74,15 @@ class Source:
 
 
 @dataclass
-class ProcessResource:
-    """A process resource related to an enrichment.
-
-    Follows DataCite schema relatedIdentifier structure to link
-    to resources related to the enrichment process (datasets, models, etc).
-    """
+class Resource:
     related_identifier: str
     related_identifier_type: str
     relation_type: str
     resource_type_general: Optional[str] = None
     related_metadata_scheme: Optional[str] = None
     scheme_uri: Optional[str] = None
-    scheme_type: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "relatedIdentifier": self.related_identifier,
             "relatedIdentifierType": self.related_identifier_type,
@@ -120,80 +93,52 @@ class ProcessResource:
         if self.related_metadata_scheme:
             result["relatedMetadataScheme"] = self.related_metadata_scheme
         if self.scheme_uri:
-            result["schemeURI"] = self.scheme_uri
-        if self.scheme_type:
-            result["schemeType"] = self.scheme_type
+            result["schemeUri"] = self.scheme_uri
         return result
 
 
 @dataclass
 class EnrichmentRecord:
-    """Represents a single DataCite enrichment record.
-
-    An enrichment record describes a proposed change to a DataCite DOI
-    metadata record, including the sources, process resources, and specific
-    field changes.
-    """
     doi: str
-    sources: List[Source]
-    process_resources: List[ProcessResource]
-    action: Literal["update", "update_child", "insert_child", "delete_child"]
+    contributors: List[Source]
+    resources: List[Resource]
+    action: Literal["update", "updateChild", "insert", "deleteChild"]
     field: str
     original_value: Optional[Dict[str, Any]] = None
     enriched_value: Optional[Dict[str, Any]] = None
-    created: str = ""
-    updated: str = ""
-    produced: str = ""
-
-    def __post_init__(self):
-        """Set default timestamps if not provided."""
-        if not self.created:
-            self.created = _iso_timestamp()
-        if not self.updated:
-            self.updated = self.created
-        if not self.produced:
-            self.produced = self.created
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization.
-
-        Returns:
-            Dictionary representation matching the enrichment schema.
-        """
-        return {
+        result = {
             "doi": self.doi,
-            "sources": [s.to_dict() for s in self.sources],
-            "processResources": [pr.to_dict() for pr in self.process_resources],
+            "contributors": [c.to_dict() for c in self.contributors],
+            "resources": [r.to_dict() for r in self.resources],
             "action": self.action,
             "field": self.field,
-            "originalValue": self.original_value or {},
-            "enrichedValue": self.enriched_value or {},
-            "created": self.created,
-            "updated": self.updated,
-            "produced": self.produced,
         }
 
-    def to_json(self) -> str:
-        """Convert to JSON string.
+        # Include originalValue for update, updateChild, and deleteChild actions
+        if self.action in ("update", "updateChild", "deleteChild") and self.original_value is not None:
+            result["originalValue"] = self.original_value
 
-        Returns:
-            JSON string representation.
-        """
+        # Include enrichedValue for insert, update, and updateChild actions (not deleteChild)
+        if self.action != "deleteChild" and self.enriched_value is not None:
+            result["enrichedValue"] = self.enriched_value
+
+        return result
+
+    def to_json(self) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False)
 
 
 @dataclass
 class EnrichmentBatch:
-    """A batch of enrichment records for a single DOI."""
     doi: str
     enrichments: List[EnrichmentRecord] = field(default_factory=list)
 
     def add(self, enrichment: EnrichmentRecord) -> None:
-        """Add an enrichment to the batch."""
         self.enrichments.append(enrichment)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary with DOI as key."""
         return {
             "doi": self.doi,
             "enrichments": [e.to_dict() for e in self.enrichments]

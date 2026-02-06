@@ -5,6 +5,7 @@ import pytest
 
 from datacite_enrichment.merging import MergeActionHandler
 from datacite_enrichment.merging.actions import _find_matching_related_identifier
+from datacite_enrichment.core.records.indexing import ParsedEnrichment
 
 
 class TestRelatedIdentifierMatching:
@@ -187,3 +188,69 @@ class TestUrlDeduplication:
 
         assert not was_modified
         assert reason == "duplicate"
+
+
+class TestApplyEnrichment:
+    """Test apply_enrichment action routing with new action names."""
+
+    def test_routes_insert_action(self):
+        """insert action routes to apply_insert_child."""
+        record = {
+            "attributes": {
+                "doi": "10.1234/test",
+                "relatedIdentifiers": [],
+            }
+        }
+        enrichment = ParsedEnrichment(
+            contributors=[],
+            resources=[],
+            action="insert",
+            field="relatedIdentifiers",
+            original_value=None,
+            enriched_value={"relatedIdentifier": "10.5678/new", "relationType": "References"},
+        )
+        result, modified, reason = MergeActionHandler.apply_enrichment(record, enrichment)
+        assert modified
+        assert reason == "inserted"
+
+    def test_routes_update_child_action(self):
+        """updateChild action routes to apply_update_child."""
+        record = {
+            "attributes": {
+                "doi": "10.1234/test",
+                "creators": [{"name": "John Doe"}],
+            }
+        }
+        enrichment = ParsedEnrichment(
+            contributors=[],
+            resources=[],
+            action="updateChild",
+            field="creators",
+            original_value={"name": "John Doe"},
+            enriched_value={"name": "John Doe", "affiliation": [{"name": "MIT"}]},
+        )
+        result, modified, reason = MergeActionHandler.apply_enrichment(record, enrichment)
+        assert modified
+        assert reason == "updated"
+
+    def test_routes_delete_child_action(self):
+        """deleteChild action routes to apply_delete_child."""
+        record = {
+            "attributes": {
+                "doi": "10.1234/test",
+                "relatedIdentifiers": [
+                    {"relatedIdentifier": "10.5678/remove", "relationType": "References"}
+                ],
+            }
+        }
+        enrichment = ParsedEnrichment(
+            contributors=[],
+            resources=[],
+            action="deleteChild",
+            field="relatedIdentifiers",
+            original_value={"relatedIdentifier": "10.5678/remove", "relationType": "References"},
+            enriched_value=None,
+        )
+        result, modified, reason = MergeActionHandler.apply_enrichment(record, enrichment)
+        assert modified
+        assert reason == "deleted"

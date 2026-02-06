@@ -3,10 +3,9 @@ import tempfile
 from pathlib import Path
 
 from datacite_enrichment.core.records.streaming import (
-    stream_jsonl,
-    stream_json_array,
     count_jsonl,
-    count_json_array,
+    stream_json_array,
+    stream_jsonl,
 )
 
 

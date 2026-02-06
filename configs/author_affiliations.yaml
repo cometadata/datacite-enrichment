@@ -3,14 +3,18 @@ enrichment:
     - name: "COMET"
       nameType: "Organizational"
       contributorType: "Producer"
-  processResources:
-    - relatedIdentifier: ""
+  resources:
+    - relatedIdentifier: "http://doi.org/10.82461/160e-8q92"
       relatedIdentifierType: "DOI"
-      relationType: "IsDescribedBy"
-      resourceTypeGeneral: "Other"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/arxiv-author-affiliations-matched-ror-ids"
+      relatedIdentifierType: "URL"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
 
 input:
-  format: "json_array"
+  format: "jsonl"
 
 doi_derivation:
   type: "transform"
@@ -20,7 +24,7 @@ doi_derivation:
 
 output:
   field: "creators"
-  action: "update_child"
+  action: "updateChild"
 
 creator_matching:
   strategy: "name_only"

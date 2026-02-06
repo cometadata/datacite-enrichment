@@ -11,11 +11,10 @@ from ..core.enrichment import (
     Affiliation,
     EnrichmentRecord,
     NameIdentifier,
-    ProcessResource,
+    Resource,
     Source,
 )
 from ..core.enrichment.builder import EnrichmentBuilder
-from ..core.records.indexing import RecordsIndex
 from ..core.identifiers.doi import extract_doi_with_pattern, normalize_doi
 from ..core.exceptions import EnrichmentError
 
@@ -44,14 +43,6 @@ class TransformResult:
 
     @classmethod
     def skip(cls, reason: str) -> "TransformResult":
-        """Create a skipped result.
-
-        Args:
-            reason: Reason for skipping.
-
-        Returns:
-            TransformResult marked as skipped.
-        """
         return cls(skipped=True, skip_reason=reason)
 
     @classmethod
@@ -60,15 +51,6 @@ class TransformResult:
         enrichments: List[EnrichmentRecord],
         warnings: Optional[List[str]] = None
     ) -> "TransformResult":
-        """Create a successful result.
-
-        Args:
-            enrichments: List of enrichment records created.
-            warnings: Optional list of warning messages.
-
-        Returns:
-            TransformResult with enrichments.
-        """
         return cls(enrichments=enrichments, warnings=warnings or [])
 
 
@@ -81,7 +63,6 @@ class SkipRecord:
     input_data: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
         result = {
             "doi": self.doi,
             "reason": self.reason,
@@ -119,7 +100,6 @@ class TransformStats:
         details: Optional[str] = None,
         input_data: Optional[Dict[str, Any]] = None,
     ) -> None:
-        """Record a skip with the given reason and optional details."""
         key = f"skipped_{reason}"
         if hasattr(self, key):
             setattr(self, key, getattr(self, key) + 1)
@@ -132,12 +112,10 @@ class TransformStats:
         ))
 
     def record_warning(self, message: str) -> None:
-        """Record a warning message."""
         self.warnings += 1
         self.warning_log.append(message)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert stats to dictionary."""
         return {
             "processed": self.processed,
             "enrichments_created": self.enrichments_created,
@@ -155,7 +133,6 @@ class TransformStats:
         }
 
     def summary(self) -> str:
-        """Get a summary string of the stats."""
         total_skipped = (
             self.skipped_no_doi +
             self.skipped_no_record +
@@ -176,11 +153,9 @@ class TransformStats:
         )
 
     def get_skip_log(self) -> List[Dict[str, Any]]:
-        """Get skip log as list of dicts for JSON export."""
         return [s.to_dict() for s in self.skip_log]
 
     def get_warning_log(self) -> List[str]:
-        """Get all warning messages."""
         return self.warning_log
 
 
@@ -195,32 +170,23 @@ class BaseTransformer(ABC):
     def __init__(
         self,
         config: TransformerConfig,
-        records_index: RecordsIndex,
+        records_index: Any,  # RecordsSQLiteIndex or similar
         logger: Optional[logging.Logger] = None,
     ):
-        """Initialize the transformer.
-
-        Args:
-            config: Transformer configuration.
-            records_index: Index of existing DataCite records.
-            logger: Optional logger instance.
-        """
         self.config = config
         self.records_index = records_index
         self.logger = logger or logging.getLogger(self.__class__.__name__)
 
-        # Convert config objects to enrichment objects
-        sources = self._build_sources(config)
-        process_resources = self._build_process_resources(config)
+        contributors = self._build_sources(config)
+        resources = self._build_resources(config)
 
         self.builder = EnrichmentBuilder(
-            sources=sources,
-            process_resources=process_resources,
+            contributors=contributors,
+            resources=resources,
         )
         self.stats = TransformStats()
 
     def _build_sources(self, config: TransformerConfig) -> List[Source]:
-        """Convert source configs to Source objects."""
         sources = []
         for src_cfg in config.enrichment.sources:
             name_identifiers = [
@@ -251,32 +217,20 @@ class BaseTransformer(ABC):
             ))
         return sources
 
-    def _build_process_resources(self, config: TransformerConfig) -> List[ProcessResource]:
-        """Convert process resource configs to ProcessResource objects."""
+    def _build_resources(self, config: TransformerConfig) -> List[Resource]:
         return [
-            ProcessResource(
-                related_identifier=pr.related_identifier,
-                related_identifier_type=pr.related_identifier_type,
-                relation_type=pr.relation_type,
-                resource_type_general=pr.resource_type_general,
-                related_metadata_scheme=pr.related_metadata_scheme,
-                scheme_uri=pr.scheme_uri,
-                scheme_type=pr.scheme_type,
+            Resource(
+                related_identifier=r.related_identifier,
+                related_identifier_type=r.related_identifier_type,
+                relation_type=r.relation_type,
+                resource_type_general=r.resource_type_general,
+                related_metadata_scheme=r.related_metadata_scheme,
+                scheme_uri=r.scheme_uri,
             )
-            for pr in config.enrichment.process_resources
+            for r in config.enrichment.resources
         ]
 
     def derive_doi(self, input_record: Dict[str, Any]) -> Optional[str]:
-        """Derive target DOI from input record.
-
-        Uses configuration to determine how to extract/transform the DOI.
-
-        Args:
-            input_record: Input record from enrichment source.
-
-        Returns:
-            Target DOI or None if cannot be derived.
-        """
         doi_config = self.config.doi_derivation
 
         if doi_config.type == "direct":
@@ -300,14 +254,6 @@ class BaseTransformer(ABC):
 
     @abstractmethod
     def transform(self, input_record: Dict[str, Any]) -> TransformResult:
-        """Transform a single input record to enrichment records.
-
-        Args:
-            input_record: Input record from enrichment source.
-
-        Returns:
-            TransformResult with enrichments or skip information.
-        """
         pass
 
     def process_stream(
@@ -315,15 +261,6 @@ class BaseTransformer(ABC):
         input_stream: Iterator[Dict[str, Any]],
         capture_skipped_input: bool = False,
     ) -> Iterator[EnrichmentRecord]:
-        """Process a stream of input records, yielding enrichment records.
-
-        Args:
-            input_stream: Iterator of input records.
-            capture_skipped_input: If True, store full input data for skipped records.
-
-        Yields:
-            EnrichmentRecord instances.
-        """
         for input_record in input_stream:
             self.stats.processed += 1
 
@@ -349,7 +286,6 @@ class BaseTransformer(ABC):
                 self.stats.enrichments_created += 1
                 yield enrichment
 
-            # Log progress periodically
             if self.stats.processed % 10000 == 0:
                 self.logger.info(f"Progress: {self.stats.summary()}")
 
@@ -358,15 +294,6 @@ class BaseTransformer(ABC):
         input_record: Dict[str, Any],
         filter_config: Dict[str, Any]
     ) -> bool:
-        """Check if a record passes a filter.
-
-        Args:
-            input_record: Input record to check.
-            filter_config: Filter configuration.
-
-        Returns:
-            True if record passes filter, False otherwise.
-        """
         filter_type = filter_config.get("type")
 
         if filter_type == "confidence_threshold":
@@ -389,13 +316,7 @@ class BaseTransformer(ABC):
         return True
 
     def get_stats(self) -> TransformStats:
-        """Get transformation statistics.
-
-        Returns:
-            Current TransformStats.
-        """
         return self.stats
 
     def reset_stats(self) -> None:
-        """Reset transformation statistics."""
         self.stats = TransformStats()

@@ -3,11 +3,15 @@ enrichment:
     - name: "COMET"
       nameType: "Organizational"
       contributorType: "Producer"
-  processResources:
-    - relatedIdentifier: ""
+  resources:
+    - relatedIdentifier: "10.82461/m8a8-m211"
       relatedIdentifierType: "DOI"
-      relationType: "IsDescribedBy"
-      resourceTypeGeneral: "Other"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "https://huggingface.co/datasets/cometadata/arxiv-preprint-matching-results"
+      relatedIdentifierType: "URL"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
 
 input:
   format: "json_array"
@@ -15,10 +19,11 @@ input:
 
 doi_derivation:
   type: "direct"
+  source_field: "input_doi"
 
 output:
   field: "relatedIdentifiers"
-  action: "insert_child"
+  action: "insert"
 
 mapping:
   - source_field: "matched_doi"

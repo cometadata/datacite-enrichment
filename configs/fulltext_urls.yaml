@@ -3,10 +3,15 @@ enrichment:
     - name: "COMET Project"
       contributorType: "Producer"
       nameType: "Organizational"
-  processResources:
-    - relatedIdentifierType: "DOI"
-      relationType: "IsDescribedBy"
-      resourceTypeGeneral: "Workflow"
+  resources:
+    - relatedIdentifier: "10.82461/m8a8-m211"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDocumentedBy"
+      resourceTypeGeneral: "Project"
+    - relatedIdentifier: "10.82461/PLACEHOLDER-fulltext-urls"
+      relatedIdentifierType: "DOI"
+      relationType: "IsDerivedFrom"
+      resourceTypeGeneral: "Dataset"
 
 input:
   format: "jsonl"
@@ -17,7 +22,7 @@ doi_derivation:
 
 output:
   field: "relatedIdentifiers"
-  action: "insert_child"
+  action: "insert"
 
 mapping:
   - source_field: "urls"

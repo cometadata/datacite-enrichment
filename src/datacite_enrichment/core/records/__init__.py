@@ -8,10 +8,10 @@ from .streaming import (
 )
 from .indexing import (
     MinimalRecord,
-    RecordsIndex,
     ParsedEnrichment,
     EnrichmentIndex,
 )
+from .sqlite_index import RecordsSQLiteIndex
 
 __all__ = [
     "stream_json_array",
@@ -20,7 +20,7 @@ __all__ = [
     "count_json_array",
     "count_jsonl",
     "MinimalRecord",
-    "RecordsIndex",
     "ParsedEnrichment",
     "EnrichmentIndex",
+    "RecordsSQLiteIndex",
 ]
