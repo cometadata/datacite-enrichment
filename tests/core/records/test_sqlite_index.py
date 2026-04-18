@@ -465,7 +465,6 @@ def test_sqlite_index_build_stores_attributes():
         assert types["resourceTypeGeneral"] == "Dataset"
         assert types["bibtex"] == "misc"
 
-        # Existing accessors still work
         assert index.get_creators("10.1234/test") == [{"name": "Alice"}]
 
 
@@ -495,6 +494,5 @@ def test_sqlite_index_build_jsonapi_stores_attributes():
         assert types is not None
         assert types["resourceType"] == "Preprint"
 
-        # Existing accessors unaffected
         creators = index.get_creators("10.1234/test")
         assert creators[0]["nameType"] == "Personal"

@@ -171,13 +171,6 @@ class AuthorAffiliationsTransformer(BaseTransformer):
         existing_affiliations: List[Dict[str, Any]],
         predictions: List[Dict[str, Any]],
     ) -> tuple:
-        """Build unified affiliation list preserving existing, enriching matched.
-
-        Mirrors build_enrichment_records / build_person_value from the Rust repo.
-
-        Returns:
-            (enriched_affiliations, has_new_match) tuple.
-        """
         pred_lookup = {}
         for pred in predictions:
             aff_text = pred.get("affiliation", "")

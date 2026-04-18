@@ -273,11 +273,9 @@ def test_context_manager_usage():
 
 
 def test_enrichment_preserves_all_subfields():
-    """End-to-end: build index from rich record, convert, verify subfield preservation."""
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
 
-        # Create DataCite record with rich creator metadata
         records_path = tmpdir / "records.jsonl"
         with open(records_path, "w") as f:
             f.write(json.dumps({
@@ -317,11 +315,9 @@ def test_enrichment_preserves_all_subfields():
                 "relatedIdentifiers": [],
             }) + "\n")
 
-        # Build index
         db_path = tmpdir / "records.db"
         index = RecordsSQLiteIndex.build(records_path, db_path)
 
-        # Verify attributes stored
         types = index.get_field("10.48550/arxiv.0704.0047", "types")
         assert types is not None
         assert types["bibtex"] == "misc"

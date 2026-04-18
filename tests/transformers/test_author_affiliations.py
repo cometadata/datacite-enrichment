@@ -1,6 +1,5 @@
 """Tests for author affiliation enrichment with full subfield preservation."""
 
-import copy
 from unittest.mock import MagicMock
 
 from datacite_enrichment.config.models import (
@@ -83,27 +82,21 @@ def test_enriched_value_preserves_existing_unmatched_affiliations():
     enriched = result.enrichments[0].enriched_value
     affs = enriched["affiliation"]
 
-    # All 3 affiliations present: 2 existing + 1 new
     assert len(affs) == 3
 
-    # Existing preserved as-is
     oxford = next(a for a in affs if a["name"] == "University of Oxford")
     assert "affiliationIdentifier" not in oxford
 
     stanford = next(a for a in affs if a["name"] == "Stanford University")
     assert "affiliationIdentifier" not in stanford
 
-    # New prediction enriched with ROR
     mit = next(a for a in affs if a["name"] == "MIT")
     assert mit["affiliationIdentifier"] == "https://ror.org/042nb2s44"
     assert mit["affiliationIdentifierScheme"] == "ROR"
 
 
 def test_enriched_value_preserves_existing_ror_affiliations():
-    """Existing affiliations with ROR IDs are preserved as raw in enrichedValue.
-
-    Mirrors the 'Klemm, Anna' regression test from the Rust repo.
-    """
+    """Existing affiliations with ROR IDs are preserved as raw in enrichedValue."""
     creators = [
         {
             "name": "Klemm, Anna",
@@ -140,28 +133,20 @@ def test_enriched_value_preserves_existing_ror_affiliations():
     enriched_affs = enriched["affiliation"]
     original_affs = original["affiliation"]
 
-    # Both affiliations in originalValue
     assert len(original_affs) == 2
-
-    # Both affiliations in enrichedValue
     assert len(enriched_affs) == 2
 
-    # Oxford preserved as-is (existing ROR kept)
     oxford = next(a for a in enriched_affs if a["name"] == "University of Oxford")
     assert oxford["affiliationIdentifier"] == "https://ror.org/052gg0110"
     assert oxford["affiliationIdentifierScheme"] == "ROR"
 
-    # MIT enriched with new ROR
     mit = next(a for a in enriched_affs if a["name"] == "MIT")
     assert mit["affiliationIdentifier"] == "https://ror.org/042nb2s44"
     assert mit["affiliationIdentifierScheme"] == "ROR"
 
 
 def test_no_enrichment_when_only_existing_ror():
-    """Author with only existing ROR affiliations and no new matches produces no enrichment.
-
-    Mirrors has_new_ror_match filtering from the Rust repo.
-    """
+    """Author with only existing ROR affiliations and no new matches produces no enrichment."""
     creators = [
         {
             "name": "Doe, Jane",
@@ -178,7 +163,6 @@ def test_no_enrichment_when_only_existing_ror():
     index = _make_index(creators)
     transformer = AuthorAffiliationsTransformer(_make_config(), index)
 
-    # Prediction matches existing affiliation that already has ROR
     input_record = {
         "doi": "10.1234/test",
         "prediction": [{
@@ -268,11 +252,9 @@ def test_existing_non_ror_identifier_preserved_when_unmatched():
     enriched_affs = result.enrichments[0].enriched_value["affiliation"]
     assert len(enriched_affs) == 2
 
-    # MIT with ISNI preserved as-is
     mit = next(a for a in enriched_affs if a["name"] == "MIT")
     assert mit["affiliationIdentifier"] == "https://isni.org/isni/0000000123456789"
     assert mit["affiliationIdentifierScheme"] == "ISNI"
 
-    # Stanford enriched with ROR
     stanford = next(a for a in enriched_affs if a["name"] == "Stanford University")
     assert stanford["affiliationIdentifier"] == "https://ror.org/00f54p054"

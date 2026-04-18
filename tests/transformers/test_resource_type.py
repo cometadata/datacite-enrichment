@@ -67,7 +67,6 @@ def test_enriched_value_preserves_all_types_subfields():
 
 
 def test_original_value_is_complete_types_object():
-    """originalValue is the complete types object from the record."""
     index = MagicMock()
     index.has_doi.return_value = True
     index.get_field.return_value = {
@@ -93,7 +92,6 @@ def test_original_value_is_complete_types_object():
 
 
 def test_enriched_value_does_not_mutate_original():
-    """Modifying enrichedValue does not affect originalValue."""
     index = MagicMock()
     index.has_doi.return_value = True
     index.get_field.return_value = {
