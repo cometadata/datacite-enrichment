@@ -31,7 +31,8 @@ class RecordsSQLiteIndex:
             CREATE TABLE IF NOT EXISTS records (
                 doi TEXT PRIMARY KEY,
                 creators TEXT,
-                related_identifiers TEXT
+                related_identifiers TEXT,
+                attributes TEXT
             )
         """)
         self._conn.commit()
@@ -41,10 +42,16 @@ class RecordsSQLiteIndex:
         doi: str,
         creators: List[Dict[str, Any]],
         related_identifiers: List[Dict[str, Any]],
+        attributes: Optional[Dict[str, Any]] = None,
     ) -> None:
         self._conn.execute(
-            "INSERT OR REPLACE INTO records (doi, creators, related_identifiers) VALUES (?, ?, ?)",
-            (normalize_doi(doi), json.dumps(creators), json.dumps(related_identifiers))
+            "INSERT OR REPLACE INTO records (doi, creators, related_identifiers, attributes) VALUES (?, ?, ?, ?)",
+            (
+                normalize_doi(doi),
+                json.dumps(creators),
+                json.dumps(related_identifiers),
+                json.dumps(attributes) if attributes is not None else None,
+            )
         )
 
     def has_doi(self, doi: str) -> bool:
@@ -75,6 +82,19 @@ class RecordsSQLiteIndex:
     def get_related_identifiers(self, doi: str) -> List[Dict[str, Any]]:
         record = self.get_record(doi)
         return record.related_identifiers if record else []
+
+    def get_field(self, doi: str, field_name: str) -> Optional[Any]:
+        cursor = self._conn.execute(
+            "SELECT attributes FROM records WHERE doi = ?",
+            (normalize_doi(doi),)
+        )
+        row = cursor.fetchone()
+        if row is None:
+            return None
+        if row[0] is None:
+            return None
+        attrs = json.loads(row[0])
+        return attrs.get(field_name)
 
     def has_related_identifier(
         self,
@@ -182,10 +202,10 @@ class RecordsSQLiteIndex:
         logger.info(f"Building index from {input_path}")
 
         for record in tqdm(stream_jsonl(input_path), desc="Records", unit="rec"):
-            doi, creators, related_ids = cls._extract_record_data(record)
+            doi, creators, related_ids, attrs = cls._extract_record_data(record)
 
             if doi:
-                index._insert_record(doi, creators, related_ids)
+                index._insert_record(doi, creators, related_ids, attributes=attrs)
                 count += 1
                 batch_count += 1
 
@@ -230,10 +250,10 @@ class RecordsSQLiteIndex:
             try:
                 for record in stream_jsonl(file_path):
                     try:
-                        doi, creators, related_ids = cls._extract_record_data(record)
+                        doi, creators, related_ids, attrs = cls._extract_record_data(record)
 
                         if doi:
-                            index._insert_record(doi, creators, related_ids)
+                            index._insert_record(doi, creators, related_ids, attributes=attrs)
                             total_count += 1
                             batch_count += 1
 
@@ -268,4 +288,4 @@ class RecordsSQLiteIndex:
         creators = attrs.get("creators", [])
         related_ids = attrs.get("relatedIdentifiers", [])
 
-        return doi, creators, related_ids
+        return doi, creators, related_ids, attrs

@@ -370,3 +370,131 @@ def test_sqlite_index_build_force_overwrites():
         # Should succeed with force=True
         index = RecordsSQLiteIndex.build(jsonl_path, db_path, force=True)
         assert index.doi_count == 1
+
+
+def test_sqlite_index_get_field():
+    """get_field returns specific field from stored attributes."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test",
+            [{"name": "John"}],
+            [],
+            attributes={
+                "creators": [{"name": "John"}],
+                "types": {
+                    "resourceType": "Journal article",
+                    "resourceTypeGeneral": "Text",
+                    "bibtex": "article",
+                    "citeproc": "article-journal",
+                },
+            },
+        )
+        index._conn.commit()
+
+        types = index.get_field("10.1234/test", "types")
+        assert types is not None
+        assert types["resourceTypeGeneral"] == "Text"
+        assert types["bibtex"] == "article"
+        assert types["citeproc"] == "article-journal"
+
+        creators = index.get_field("10.1234/test", "creators")
+        assert creators == [{"name": "John"}]
+
+
+def test_sqlite_index_get_field_missing_doi():
+    """get_field returns None for missing DOI."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+
+        assert index.get_field("10.9999/missing", "types") is None
+
+
+def test_sqlite_index_get_field_missing_field():
+    """get_field returns None for field not in attributes."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record(
+            "10.1234/test", [], [],
+            attributes={"creators": []},
+        )
+        index._conn.commit()
+
+        assert index.get_field("10.1234/test", "types") is None
+
+
+def test_sqlite_index_get_field_no_attributes():
+    """get_field returns None when record has no attributes stored."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex(db_path)
+        index._create_tables()
+        index._insert_record("10.1234/test", [], [])
+        index._conn.commit()
+
+        assert index.get_field("10.1234/test", "types") is None
+
+
+def test_sqlite_index_build_stores_attributes():
+    """build_from_file stores full attributes accessible via get_field."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({
+                "doi": "10.1234/test",
+                "creators": [{"name": "Alice"}],
+                "types": {
+                    "resourceType": "Dataset",
+                    "resourceTypeGeneral": "Dataset",
+                    "bibtex": "misc",
+                },
+                "relatedIdentifiers": [],
+            }) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_file(jsonl_path, db_path)
+
+        types = index.get_field("10.1234/test", "types")
+        assert types is not None
+        assert types["resourceTypeGeneral"] == "Dataset"
+        assert types["bibtex"] == "misc"
+
+        # Existing accessors still work
+        assert index.get_creators("10.1234/test") == [{"name": "Alice"}]
+
+
+def test_sqlite_index_build_jsonapi_stores_attributes():
+    """build_from_file stores attributes from JSON:API format records."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        jsonl_path = Path(tmpdir) / "records.jsonl"
+        with open(jsonl_path, "w") as f:
+            f.write(json.dumps({
+                "id": "10.1234/test",
+                "type": "dois",
+                "attributes": {
+                    "doi": "10.1234/test",
+                    "creators": [{"name": "Bob", "nameType": "Personal"}],
+                    "types": {
+                        "resourceType": "Preprint",
+                        "resourceTypeGeneral": "Preprint",
+                    },
+                    "relatedIdentifiers": [],
+                },
+            }) + "\n")
+
+        db_path = Path(tmpdir) / "test.db"
+        index = RecordsSQLiteIndex.build_from_file(jsonl_path, db_path)
+
+        types = index.get_field("10.1234/test", "types")
+        assert types is not None
+        assert types["resourceType"] == "Preprint"
+
+        # Existing accessors unaffected
+        creators = index.get_creators("10.1234/test")
+        assert creators[0]["nameType"] == "Personal"
