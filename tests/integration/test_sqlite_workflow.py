@@ -270,3 +270,64 @@ def test_context_manager_usage():
 
         # Connection should be closed after context manager exits
         assert index._conn is None
+
+
+def test_enrichment_preserves_all_subfields():
+    """End-to-end: build index from rich record, convert, verify subfield preservation."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmpdir = Path(tmpdir)
+
+        # Create DataCite record with rich creator metadata
+        records_path = tmpdir / "records.jsonl"
+        with open(records_path, "w") as f:
+            f.write(json.dumps({
+                "doi": "10.48550/arxiv.0704.0047",
+                "creators": [
+                    {
+                        "name": "Kosel, Tadej",
+                        "nameType": "Personal",
+                        "givenName": "Tadej",
+                        "familyName": "Kosel",
+                        "nameIdentifiers": [
+                            {
+                                "nameIdentifier": "0000-0001-2345-6789",
+                                "nameIdentifierScheme": "ORCID",
+                                "schemeUri": "https://orcid.org",
+                            }
+                        ],
+                        "affiliation": [
+                            {
+                                "name": "University of Ljubljana",
+                                "affiliationIdentifier": "https://ror.org/05njb9z20",
+                                "affiliationIdentifierScheme": "ROR",
+                                "schemeUri": "https://ror.org",
+                            },
+                            {"name": "Faculty of Mechanical Engineering"},
+                        ],
+                    }
+                ],
+                "types": {
+                    "resourceType": "Preprint",
+                    "resourceTypeGeneral": "Preprint",
+                    "bibtex": "misc",
+                    "citeproc": "article",
+                    "ris": "GEN",
+                    "schemaOrg": "ScholarlyArticle",
+                },
+                "relatedIdentifiers": [],
+            }) + "\n")
+
+        # Build index
+        db_path = tmpdir / "records.db"
+        index = RecordsSQLiteIndex.build(records_path, db_path)
+
+        # Verify attributes stored
+        types = index.get_field("10.48550/arxiv.0704.0047", "types")
+        assert types is not None
+        assert types["bibtex"] == "misc"
+
+        creators = index.get_creators("10.48550/arxiv.0704.0047")
+        assert creators[0]["nameIdentifiers"][0]["nameIdentifier"] == "0000-0001-2345-6789"
+        assert len(creators[0]["affiliation"]) == 2
+
+        index.close()
