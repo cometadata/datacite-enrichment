@@ -1,5 +1,6 @@
 """Transformer for resourceTypeGeneral reclassifications."""
 
+import copy
 import logging
 from typing import Any, Dict, Optional
 
@@ -46,11 +47,18 @@ class ResourceTypeTransformer(BaseTransformer):
         if current_type == inferred_type:
             return TransformResult.skip("no_change")
 
+        original_types = self.records_index.get_field(doi, "types")
+        if not original_types:
+            original_types = {"resourceTypeGeneral": current_type}
+
+        enriched_types = copy.deepcopy(original_types)
+        enriched_types["resourceTypeGeneral"] = inferred_type
+
         enrichment = self.builder.create_update(
             doi=doi,
             field="types",
-            original_value={"resourceTypeGeneral": current_type},
-            enriched_value={"resourceTypeGeneral": inferred_type},
+            original_value=original_types,
+            enriched_value=enriched_types,
         )
 
         return TransformResult.success([enrichment])
