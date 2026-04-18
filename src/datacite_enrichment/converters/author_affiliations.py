@@ -114,10 +114,13 @@ class AuthorAffiliationsTransformer(BaseTransformer):
                 self._log_match(doi, match_result)
 
             original_creator = matcher.get_creator(match_result.creator_index)
+            existing_affiliations = original_creator.get("affiliation", [])
 
-            enriched_affiliations = self._build_affiliations(affiliations)
+            enriched_affiliations, has_new_match = self._build_enriched_affiliation_list(
+                existing_affiliations, affiliations
+            )
 
-            if not enriched_affiliations:
+            if not has_new_match:
                 skipped_empty_affiliation_text += 1
                 continue
 
@@ -163,28 +166,74 @@ class AuthorAffiliationsTransformer(BaseTransformer):
 
         return TransformResult.success(enrichments, warnings)
 
-    def _build_affiliations(
+    def _build_enriched_affiliation_list(
         self,
-        affiliations: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        result = []
+        existing_affiliations: List[Dict[str, Any]],
+        predictions: List[Dict[str, Any]],
+    ) -> tuple:
+        """Build unified affiliation list preserving existing, enriching matched.
 
-        for aff in affiliations:
-            aff_text = aff.get("affiliation", "")
+        Mirrors build_enrichment_records / build_person_value from the Rust repo.
+
+        Returns:
+            (enriched_affiliations, has_new_match) tuple.
+        """
+        pred_lookup = {}
+        for pred in predictions:
+            aff_text = pred.get("affiliation", "")
+            if aff_text:
+                pred_lookup[aff_text.strip().lower()] = pred
+
+        enriched = []
+        has_new_match = False
+        matched_pred_keys = set()
+
+        for existing_aff in existing_affiliations:
+            existing_name = existing_aff.get("name", "").strip().lower()
+            had_existing_ror = (
+                existing_aff.get("affiliationIdentifierScheme") == "ROR"
+            )
+
+            matching_pred = pred_lookup.get(existing_name)
+
+            if matching_pred:
+                matched_pred_keys.add(existing_name)
+                new_ror_id = matching_pred.get("ror_id")
+
+                if new_ror_id and not had_existing_ror:
+                    has_new_match = True
+                    enriched.append({
+                        "name": existing_aff.get("name", matching_pred.get("affiliation", "")),
+                        "affiliationIdentifier": new_ror_id,
+                        "affiliationIdentifierScheme": "ROR",
+                        "schemeUri": "https://ror.org",
+                    })
+                else:
+                    enriched.append(existing_aff)
+            else:
+                enriched.append(existing_aff)
+
+        for pred in predictions:
+            aff_text = pred.get("affiliation", "")
             if not aff_text:
                 continue
+            normalized = aff_text.strip().lower()
+            if normalized in matched_pred_keys:
+                continue
 
-            enriched_aff = {"name": aff_text}
-
-            ror_id = aff.get("ror_id")
+            ror_id = pred.get("ror_id")
             if ror_id:
-                enriched_aff["affiliationIdentifier"] = ror_id
-                enriched_aff["affiliationIdentifierScheme"] = "ROR"
-                enriched_aff["schemeUri"] = "https://ror.org"
+                has_new_match = True
+                enriched.append({
+                    "name": aff_text,
+                    "affiliationIdentifier": ror_id,
+                    "affiliationIdentifierScheme": "ROR",
+                    "schemeUri": "https://ror.org",
+                })
+            else:
+                enriched.append({"name": aff_text})
 
-            result.append(enriched_aff)
-
-        return result
+        return enriched, has_new_match
 
     def _log_match(self, doi: str, match_result: MatchResult) -> None:
         log_entry = {
